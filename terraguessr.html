@@ -140,14 +140,14 @@
           <!-- Engine Status Pill -->
           <div class="flex flex-col items-start md:items-end gap-2 shrink-0">
             <div id="api-status-badge" class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-950/80 border border-slate-700/80">
-              <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
               <div class="text-left">
-                <div id="api-status-title" class="text-xs font-bold text-slate-200">Instant Play Mode</div>
-                <div id="api-status-sub" class="text-[11px] text-slate-400">No API key required • 30+ locations</div>
+                <div id="api-status-title" class="text-xs font-bold text-slate-200">Instant Play Ready</div>
+                <div id="api-status-sub" class="text-[11px] text-slate-400">Zero API key needed • 30 locations</div>
               </div>
             </div>
             <button onclick="openApiModal()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 underline underline-offset-4 transition cursor-pointer">
-              Configure Google Maps API Key →
+              🔑 Configure Google Maps API Key →
             </button>
           </div>
         </div>
@@ -182,7 +182,7 @@
           <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Round Timer</label>
             <select id="select-timer" class="w-full bg-slate-900 border border-slate-700 text-white text-sm font-semibold rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-emerald-500">
-              <option value="0">🕊️ Relaxed (No Time Limit)</option>
+              <option value="0">🕊️ Untimed (Relaxed)</option>
               <option value="120">⏱️ 2 Minutes per Round</option>
               <option value="60">🔥 60 Seconds (Competitive)</option>
               <option value="30">⚡ 30 Seconds (Speedrun)</option>
@@ -190,49 +190,99 @@
           </div>
         </div>
 
-        <!-- Google Maps Native API Option Banner -->
-        <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div class="flex items-start gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-              </svg>
-            </div>
+        <!-- Primary Action Row: Play Now (No Key Needed) + Add Google Maps API Key -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+          <button onclick="startNewGame()" class="flex-1 px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2.5 cursor-pointer">
+            <span>PLAY NOW (NO KEY NEEDED)</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </button>
+
+          <button onclick="toggleLobbyApiDrawer()" id="btn-lobby-api-drawer" class="px-6 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+            <span>🔑 Add Google Maps API Key</span>
+            <span id="native-gmaps-tag" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 text-slate-400">Optional</span>
+          </button>
+        </div>
+
+        <!-- Collapsible Inline Google Maps API Key Accordion -->
+        <div id="lobby-api-drawer" class="hidden bg-slate-950/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                Full Google Maps Street View Movement
-                <span id="native-gmaps-tag" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-400">Optional</span>
-              </h3>
-              <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                Play immediately with embedded Google Street View &amp; interactive 360° panoramas, or paste your own <strong class="text-slate-200">Google Maps JavaScript API Key</strong> to drive down roads freely and generate unlimited random world coordinates.
+              <h3 class="text-sm font-bold text-white">Upgrade to Full Google Maps JS API Mode</h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Paste a Google Maps API key (with <strong class="text-slate-200">Maps JavaScript API</strong> enabled) to drive down roads via Street View arrows and generate unlimited random world coordinates.
               </p>
             </div>
-          </div>
-
-          <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
-            <label id="random-world-toggle-wrap" class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer">
+            <label id="random-world-toggle-wrap" class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer shrink-0">
               <input type="checkbox" id="checkbox-random-world" class="accent-emerald-500 w-4 h-4 rounded" />
               <span>Random World Coords</span>
             </label>
-            <button onclick="openApiModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-white transition cursor-pointer">
-              Use My Google Maps API Key
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="lobby-api-input" type="password" placeholder="Paste Google Maps API Key (AIzaSy...)" class="flex-1 bg-slate-900 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-sm font-mono text-white focus:outline-none" />
+            <button onclick="saveLobbyApiKey()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black uppercase tracking-wider transition cursor-pointer shrink-0">
+              Save &amp; Activate
+            </button>
+            <button onclick="openApiModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition cursor-pointer shrink-0">
+              How to get a key?
             </button>
           </div>
         </div>
 
-        <!-- Start Button -->
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-          <div class="text-xs text-slate-500 flex items-center gap-4">
-            <span>🖱️ Drag to look around</span>
-            <span>📍 Click mini-map to drop pin</span>
-            <span>⌨️ Spacebar to guess</span>
-          </div>
-          <button onclick="startNewGame()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2.5 cursor-pointer">
-            <span>START EXPEDITION</span>
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
+        <div class="text-xs text-slate-500 flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1 border-t border-slate-800/80">
+          <span>🖱️ Drag panorama to look around</span>
+          <span>📍 Click bottom-right map to drop pin</span>
+          <span>🗺️ Switch Street / OSM / Satellite tiles</span>
+          <span>⌨️ Spacebar to lock in guess</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. GOOGLE MAPS API KEY MODAL
+  ====================================================================== -->
+  <div id="api-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl p-6 sm:p-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+          <span>🔑</span>
+          <span>Google Maps API Key Setup</span>
+        </h2>
+        <button onclick="closeApiModal()" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        TerraGuessr works out-of-the-box in <strong class="text-emerald-400">Instant Play Mode</strong> with zero API key. Adding your own Google Maps API key upgrades the game to native <code class="text-emerald-400 font-mono text-xs">StreetViewPanorama</code> (road arrow navigation) and native Google Maps guessing.
+      </p>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-4 text-xs text-slate-300 space-y-2">
+        <div class="font-bold text-white">How to get a free Google Maps API key:</div>
+        <div>1. Open <span class="text-emerald-400 font-mono">console.cloud.google.com</span> and create/select a project.</div>
+        <div>2. Navigate to <strong class="text-white">APIs &amp; Services → Library</strong> and enable <strong class="text-emerald-400">Maps JavaScript API</strong>.</div>
+        <div>3. Go to <strong class="text-white">APIs &amp; Services → Credentials → Create Credentials → API key</strong>.</div>
+        <div>4. Paste the key below (saved locally in your browser's <code class="font-mono text-slate-400">localStorage</code>).</div>
+      </div>
+
+      <div class="space-y-3">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Google Maps JavaScript API Key</label>
+        <input id="input-api-key" type="password" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm font-mono text-white focus:outline-none" />
+        <p id="api-modal-error" class="text-xs text-rose-400 hidden"></p>
+      </div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <button onclick="clearApiKey()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-300 text-xs font-bold transition cursor-pointer">
+          Clear Key (Use Instant Play)
+        </button>
+        <div class="flex items-center gap-2.5">
+          <button onclick="closeApiModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer">
+            Cancel
+          </button>
+          <button id="btn-save-api-key" onclick="saveAndLoadGoogleMaps()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition cursor-pointer">
+            Save &amp; Activate
           </button>
         </div>
       </div>
@@ -320,14 +370,14 @@
           <span class="font-black text-sm tracking-tight text-white">Terra<span class="text-emerald-400">Guessr</span></span>
         </button>
 
-        <!-- View Mode Switcher in Instant Play Mode (Lets user toggle between Google Street View Embed & 360 Panorama if desired) -->
+        <!-- View Mode Switcher in Instant Play Mode -->
         <button id="btn-toggle-fallback-engine" onclick="toggleInstantPlayEngine()" class="hidden px-3 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 shadow-xl text-xs font-bold text-amber-300 transition cursor-pointer" title="Switch Street View Renderer">
-          Street View Mode
+          360° Free-Look
         </button>
       </div>
 
       <!-- Center: Compass / Heading Indicator -->
-      <div class="pointer-events-auto hidden md:flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 shadow-xl">
+      <div class="pointer-events-auto hidden lg:flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 shadow-xl">
         <div class="relative w-6 h-6 rounded-full border border-slate-600 flex items-center justify-center">
           <div id="compass-needle" class="w-0.5 h-4 bg-gradient-to-b from-rose-500 to-slate-300 rounded-full"></div>
         </div>
@@ -336,30 +386,39 @@
         </div>
       </div>
 
-      <!-- Right: Match Telemetry Pill (Round, Score, Timer) -->
-      <div class="pointer-events-auto flex items-center bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-xl divide-x divide-slate-800 overflow-hidden">
-        <!-- Map / Region -->
-        <div class="hidden sm:block px-4 py-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Region</div>
-          <div id="hud-region" class="text-xs font-extrabold text-white">World</div>
-        </div>
+      <!-- Right: Persistent API Key Pill + Match Telemetry Pill -->
+      <div class="pointer-events-auto flex items-center gap-2">
+        <!-- Persistent API Key / Google Maps Mode Pill -->
+        <button onclick="openApiModal()" id="hud-api-pill" title="Configure Google Maps API Key" class="px-3 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-2 text-xs font-bold text-slate-200 hover:text-emerald-400 transition cursor-pointer">
+          <span>🔑</span>
+          <span id="hud-api-pill-text" class="hidden sm:inline">API Key</span>
+        </button>
 
-        <!-- Round Counter -->
-        <div class="px-3.5 sm:px-4 py-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Round</div>
-          <div id="hud-round" class="text-xs sm:text-sm font-black font-mono text-emerald-400">1 / 5</div>
-        </div>
+        <!-- Telemetry Pill -->
+        <div class="flex items-center bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-xl divide-x divide-slate-800 overflow-hidden">
+          <!-- Map / Region -->
+          <div class="hidden md:block px-4 py-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Region</div>
+            <div id="hud-region" class="text-xs font-extrabold text-white">World</div>
+          </div>
 
-        <!-- Total Score -->
-        <div class="px-3.5 sm:px-4 py-2">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Score</div>
-          <div id="hud-score" class="text-xs sm:text-sm font-black font-mono text-white">0</div>
-        </div>
+          <!-- Round Counter -->
+          <div class="px-3.5 sm:px-4 py-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Round</div>
+            <div id="hud-round" class="text-xs sm:text-sm font-black font-mono text-emerald-400">1 / 5</div>
+          </div>
 
-        <!-- Timer (Shown when timer > 0) -->
-        <div id="hud-timer-box" class="hidden px-3.5 sm:px-4 py-2 bg-slate-950/60">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Time</div>
-          <div id="hud-timer" class="text-xs sm:text-sm font-black font-mono text-amber-400">02:00</div>
+          <!-- Total Score -->
+          <div class="px-3.5 sm:px-4 py-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Score</div>
+            <div id="hud-score" class="text-xs sm:text-sm font-black font-mono text-white">0</div>
+          </div>
+
+          <!-- Timer (Shown when timer > 0) -->
+          <div id="hud-timer-box" class="hidden px-3.5 sm:px-4 py-2 bg-slate-950/60">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Time</div>
+            <div id="hud-timer" class="text-xs sm:text-sm font-black font-mono text-amber-400">02:00</div>
+          </div>
         </div>
       </div>
     </div>
@@ -386,12 +445,26 @@
          class="fixed bottom-4 right-4 z-20 flex flex-col w-[290px] h-[215px] sm:w-[340px] sm:h-[245px] bg-slate-900/95 backdrop-blur-md border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden">
 
       <!-- Mini-Map Top Control Bar -->
-      <div class="flex items-center justify-between px-3 py-1.5 bg-slate-950/90 border-b border-slate-800 shrink-0">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+      <div class="flex items-center justify-between px-3 py-1.5 bg-slate-950/90 border-b border-slate-800 shrink-0 gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 shrink-0">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          Place Your Pin
+          Place Pin
         </span>
-        <div class="flex items-center gap-1">
+
+        <!-- Keyless Tile Layer Switcher (Shown in Instant Play Mode) -->
+        <div id="tile-switcher-group" class="flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-800 text-[10px] font-bold">
+          <button onclick="setLeafletTileLayer('esri')" id="tile-btn-esri" class="px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 transition cursor-pointer">
+            Street
+          </button>
+          <button onclick="setLeafletTileLayer('osm')" id="tile-btn-osm" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-white transition cursor-pointer">
+            OSM
+          </button>
+          <button onclick="setLeafletTileLayer('satellite')" id="tile-btn-satellite" class="px-2 py-0.5 rounded-md text-slate-400 hover:text-white transition cursor-pointer">
+            Sat
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
           <button onclick="togglePinLock()" id="btn-pin-map" title="Keep Map Expanded" class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
@@ -790,8 +863,44 @@
         heading: 300,
         panoUrl: "https://pannellum.org/images/cerro-toco-0.jpg",
         trivia: "Arabic and French bilingual street signs, Atlantic coastal fortifications, and blue fishing boats."
+      },
+      {
+        name: "Montréal Old Port, Québec, Canada",
+        region: "americas",
+        lat: 45.507532,
+        lng: -73.554412,
+        heading: 215,
+        panoUrl: "https://pannellum.org/images/from-tree.jpg",
+        trivia: "Québec is the only Canadian province with French-only 'ARRÊT' stop signs and no front license plates."
+      },
+      {
+        name: "Singapore Marina Bay Waterfront",
+        region: "asia_oceania",
+        lat: 1.283821,
+        lng: 103.859142,
+        heading: 105,
+        panoUrl: "https://pannellum.org/images/from-tree.jpg",
+        trivia: "Left-hand driving, lush tropical street trees, and English/Mandarin/Malay/Tamil multilingual signage."
       }
     ];
+
+    /**
+     * KEYLESS LEAFLET TILE PROVIDERS (Zero API Key, Zero Watermarks)
+     */
+    const LEAFLET_TILE_SOURCES = {
+      esri: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China, TomTom'
+      },
+      osm: {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      },
+      satellite: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+      }
+    };
 
     /**
      * GLOBAL GAME STATE
@@ -800,6 +909,7 @@
       googleApiKey: localStorage.getItem('terraguessr_gmaps_key') || '',
       googleMapsLoaded: false,
       instantEngine: 'embed', // 'embed' (Google Street View iframe) or 'pannellum' (360° interactive viewer)
+      activeTileStyle: 'esri',
       region: 'world',
       totalRounds: 5, // 0 = endless
       timerSeconds: 0,
@@ -823,8 +933,10 @@
       gmapsResultLayers: [],
 
       leafletGuessMap: null,
+      leafletGuessTileLayer: null,
       leafletGuessMarker: null,
       leafletResultMap: null,
+      leafletResultTileLayer: null,
       leafletResultLayers: [],
 
       pannellumViewer: null,
@@ -839,6 +951,8 @@
       updateApiStatusUI();
       if (state.googleApiKey) {
         document.getElementById('input-api-key').value = state.googleApiKey;
+        const lobbyInput = document.getElementById('lobby-api-input');
+        if (lobbyInput) lobbyInput.value = state.googleApiKey;
         loadGoogleMapsScript(state.googleApiKey, true);
       }
 
@@ -869,9 +983,29 @@
     /**
      * GOOGLE MAPS API KEY MANAGEMENT
      */
+    function toggleLobbyApiDrawer() {
+      const drawer = document.getElementById('lobby-api-drawer');
+      drawer.classList.toggle('hidden');
+    }
+
+    function saveLobbyApiKey() {
+      const key = document.getElementById('lobby-api-input').value.trim();
+      if (!key) {
+        openApiModal();
+        return;
+      }
+      document.getElementById('input-api-key').value = key;
+      localStorage.setItem('terraguessr_gmaps_key', key);
+      state.googleApiKey = key;
+      loadGoogleMapsScript(key, false);
+    }
+
     function openApiModal() {
       const modal = document.getElementById('api-modal');
       document.getElementById('api-modal-error').classList.add('hidden');
+      if (state.googleApiKey) {
+        document.getElementById('input-api-key').value = state.googleApiKey;
+      }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -888,23 +1022,32 @@
       state.googleMapsLoaded = false;
       state.useRandomWorldCoords = false;
       document.getElementById('input-api-key').value = '';
+      const lobbyInput = document.getElementById('lobby-api-input');
+      if (lobbyInput) lobbyInput.value = '';
       document.getElementById('checkbox-random-world').checked = false;
       updateApiStatusUI();
       closeApiModal();
-      showToast('Switched to Instant Play Mode (No API key required)');
+      // If mid-game, immediately switch back to Instant Play mode without refreshing
+      if (!document.getElementById('game-screen').classList.contains('hidden') && state.currentTarget) {
+        renderStreetView(state.currentTarget);
+        initGuessingMap();
+      }
+      showToast('API key cleared — switched to Instant Play Mode');
     }
 
     function saveAndLoadGoogleMaps() {
       const key = document.getElementById('input-api-key').value.trim();
       const errEl = document.getElementById('api-modal-error');
       if (!key) {
-        errEl.textContent = 'Please enter a valid Google Maps JavaScript API key, or click "Use Instant Play".';
+        errEl.textContent = 'Please enter a valid Google Maps JavaScript API key, or click "Clear Key (Use Instant Play)".';
         errEl.classList.remove('hidden');
         return;
       }
       errEl.classList.add('hidden');
       localStorage.setItem('terraguessr_gmaps_key', key);
       state.googleApiKey = key;
+      const lobbyInput = document.getElementById('lobby-api-input');
+      if (lobbyInput) lobbyInput.value = key;
       loadGoogleMapsScript(key, false);
     }
 
@@ -929,7 +1072,7 @@
       window.onGoogleMapsReady = function () {
         state.googleMapsLoaded = true;
         updateApiStatusUI();
-        if (btn) btn.textContent = 'Save & Activate Google Maps';
+        if (btn) btn.textContent = 'Save & Activate';
         closeApiModal();
         if (!silent) {
           showToast('Google Maps Street View SDK activated!');
@@ -961,6 +1104,9 @@
       const sub = document.getElementById('api-status-sub');
       const tag = document.getElementById('native-gmaps-tag');
       const randomWrap = document.getElementById('random-world-toggle-wrap');
+      const hudApiText = document.getElementById('hud-api-pill-text');
+      const hudApiPill = document.getElementById('hud-api-pill');
+      const tileSwitcher = document.getElementById('tile-switcher-group');
 
       if (state.googleMapsLoaded) {
         dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
@@ -970,14 +1116,20 @@
         tag.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400';
         randomWrap.classList.remove('hidden');
         randomWrap.classList.add('flex');
+        if (hudApiText) hudApiText.textContent = 'Google Maps Mode';
+        if (hudApiPill) hudApiPill.classList.add('border-emerald-500/50', 'text-emerald-400');
+        if (tileSwitcher) tileSwitcher.classList.add('hidden');
       } else {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-        title.textContent = 'Instant Play Mode';
-        sub.textContent = 'No API key required • 28 global locations';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        title.textContent = 'Instant Play Ready';
+        sub.textContent = 'Zero API key needed • 30 locations';
         tag.textContent = 'Optional';
-        tag.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+        tag.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 text-slate-400';
         randomWrap.classList.add('hidden');
         randomWrap.classList.remove('flex');
+        if (hudApiText) hudApiText.textContent = 'API Key';
+        if (hudApiPill) hudApiPill.classList.remove('border-emerald-500/50', 'text-emerald-400');
+        if (tileSwitcher) tileSwitcher.classList.remove('hidden');
       }
     }
 
@@ -1045,8 +1197,11 @@
       loader.classList.remove('hidden');
       loader.classList.add('flex');
 
-      // Reset mini-map view & markers
+      // Reset mini-map view & markers and refresh tile layout
       resetGuessingMapState();
+      if (state.leafletGuessMap) {
+        setTimeout(() => state.leafletGuessMap.invalidateSize(), 60);
+      }
 
       // Pick Target Location (either Random World via Google StreetViewService or from Curated Pool)
       let target = null;
@@ -1146,77 +1301,93 @@
     }
 
     /**
-     * RENDER STREET VIEW PANORAMA (Native Google Maps API OR Instant Play Mode)
+     * INTERACTIVE GUESSING MINI-MAP (Supports both Native Google Maps & Keyless Leaflet.js)
      */
-    function renderStreetView(target) {
-      const gmapsEl = document.getElementById('gmaps-pano');
-      const embedWrap = document.getElementById('embed-pano-wrapper');
-      const embedIframe = document.getElementById('embed-pano-iframe');
-      const pannellumEl = document.getElementById('pannellum-pano');
-      const toggleBtn = document.getElementById('btn-toggle-fallback-engine');
-
-      gmapsEl.classList.add('hidden');
-      embedWrap.classList.add('hidden');
-      pannellumEl.classList.add('hidden');
+    function initGuessingMap() {
+      const leafletDiv = document.getElementById('leaflet-guess-map');
+      const gmapsDiv = document.getElementById('gmaps-guess-map');
 
       if (state.googleMapsLoaded && window.google && google.maps) {
-        // 1. NATIVE GOOGLE MAPS STREET VIEW PANORAMA
-        toggleBtn.classList.add('hidden');
-        gmapsEl.classList.remove('hidden');
+        leafletDiv.classList.add('hidden');
+        gmapsDiv.classList.remove('hidden');
 
-        state.gmapsPano = new google.maps.StreetViewPanorama(gmapsEl, {
-          position: { lat: target.lat, lng: target.lng },
-          pov: { heading: target.heading || 0, pitch: 0 },
-          zoom: 1,
-          addressControl: false,      // Hide street address so player must deduce location!
-          showRoadLabels: false,      // Hide floating road name labels for authentic gameplay
-          fullscreenControl: false,
-          motionTracking: false,
-          linksControl: true,         // Allow clicking arrows to travel along roads!
-          panControl: true,
-          zoomControl: true
-        });
-
-        state.gmapsPano.addListener('pov_changed', () => {
-          const pov = state.gmapsPano.getPov();
-          updateCompass(pov.heading);
-        });
-        updateCompass(target.heading || 0);
-
-      } else {
-        // 2. INSTANT PLAY MODE (No API Key Required)
-        toggleBtn.classList.remove('hidden');
-
-        if (state.instantEngine === 'embed') {
-          toggleBtn.textContent = 'Switch to 360° Free-Look';
-          embedWrap.classList.remove('hidden');
-          // Google Maps Street View Embed URL using cbll (latitude,longitude) & cbp (heading)
-          const heading = target.heading || 0;
-          embedIframe.src = `https://maps.google.com/maps?q=&layer=c&cbll=${target.lat},${target.lng}&cbp=11,${heading},0,0,0&output=svembed`;
-          updateCompass(heading);
-        } else {
-          toggleBtn.textContent = 'Switch to Google Street View';
-          pannellumEl.classList.remove('hidden');
-          if (state.pannellumViewer) {
-            try { state.pannellumViewer.destroy(); } catch (e) {}
-          }
-          state.pannellumViewer = pannellum.viewer('pannellum-pano', {
-            type: 'equirectangular',
-            panorama: target.panoUrl || 'https://pannellum.org/images/alma.jpg',
-            autoLoad: true,
-            yaw: target.heading || 0,
-            pitch: 0,
-            hfov: 100,
-            showControls: false
+        if (!state.gmapsGuessMap) {
+          state.gmapsGuessMap = new google.maps.Map(gmapsDiv, {
+            center: { lat: 20, lng: 0 },
+            zoom: 2,
+            disableDefaultUI: true,
+            zoomControl: true,
+            clickableIcons: false,
+            gestureHandling: 'greedy'
           });
-          // Track heading on mouse/touch drag
-          pannellumEl.onmousemove = () => {
-            if (state.pannellumViewer) {
-              updateCompass(state.pannellumViewer.getYaw());
-            }
-          };
-          updateCompass(target.heading || 0);
+
+          state.gmapsGuessMap.addListener('click', (e) => {
+            placeGuessPin(e.latLng.lat(), e.latLng.lng());
+          });
         }
+      } else {
+        gmapsDiv.classList.add('hidden');
+        leafletDiv.classList.remove('hidden');
+
+        if (!state.leafletGuessMap) {
+          state.leafletGuessMap = L.map('leaflet-guess-map', {
+            center: [20, 0],
+            zoom: 2,
+            worldCopyJump: true,
+            zoomControl: true
+          });
+
+          const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
+          state.leafletGuessTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
+          }).addTo(state.leafletGuessMap);
+
+          state.leafletGuessMap.on('click', (e) => {
+            const wrapped = e.latlng.wrap();
+            placeGuessPin(wrapped.lat, wrapped.lng);
+          });
+        }
+        setTimeout(() => state.leafletGuessMap.invalidateSize(), 150);
+      }
+    }
+
+    function setLeafletTileLayer(styleKey) {
+      const source = LEAFLET_TILE_SOURCES[styleKey];
+      if (!source) return;
+      state.activeTileStyle = styleKey;
+
+      // Update switcher button styles
+      ['esri', 'osm', 'satellite'].forEach(key => {
+        const btn = document.getElementById(`tile-btn-${key}`);
+        if (!btn) return;
+        if (key === styleKey) {
+          btn.className = 'px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 transition cursor-pointer';
+        } else {
+          btn.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-white transition cursor-pointer';
+        }
+      });
+
+      if (state.leafletGuessMap) {
+        if (state.leafletGuessTileLayer) {
+          state.leafletGuessMap.removeLayer(state.leafletGuessTileLayer);
+        }
+        state.leafletGuessTileLayer = L.tileLayer(source.url, {
+          attribution: source.attribution,
+          maxZoom: 18
+        }).addTo(state.leafletGuessMap);
+        state.leafletGuessMap.invalidateSize();
+      }
+
+      if (state.leafletResultMap) {
+        if (state.leafletResultTileLayer) {
+          state.leafletResultMap.removeLayer(state.leafletResultTileLayer);
+        }
+        state.leafletResultTileLayer = L.tileLayer(source.url, {
+          attribution: source.attribution,
+          maxZoom: 18
+        }).addTo(state.leafletResultMap);
+        state.leafletResultMap.invalidateSize();
       }
     }
 
@@ -1391,7 +1562,33 @@
       }
       if (state.leafletGuessMap) {
         state.leafletGuessMap.setView([20, 0], 2);
+        setTimeout(() => state.leafletGuessMap.invalidateSize(), 100);
       }
+    }
+
+    /**
+     * MINI-MAP EXPAND / COLLAPSE INTERACTIONS
+     */
+    function expandMiniMap(expand) {
+      if (window.innerWidth < 640) return; // Mobile uses explicit toggle
+      const wrapper = document.getElementById('mini-map-wrapper');
+      if (state.miniMapPinned) expand = true;
+
+      if (expand) {
+        wrapper.style.width = '520px';
+        wrapper.style.height = '380px';
+      } else {
+        wrapper.style.width = '340px';
+        wrapper.style.height = '245px';
+      }
+
+      // Refresh tiles immediately and after CSS transition completes
+      if (state.leafletGuessMap) state.leafletGuessMap.invalidateSize();
+      setTimeout(() => {
+        if (state.leafletGuessMap) state.leafletGuessMap.invalidateSize();
+        if (state.gmapsGuessMap && window.google) google.maps.event.trigger(state.gmapsGuessMap, 'resize');
+      }, 300);
+    }
     }
 
     /**
@@ -1615,15 +1812,23 @@
         gmapsDiv.classList.add('hidden');
         leafletDiv.classList.remove('hidden');
 
+        const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
         if (!state.leafletResultMap) {
           state.leafletResultMap = L.map('leaflet-result-map', {
             center: [target.lat, target.lng],
             zoom: 4
           });
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19
+          state.leafletResultTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
+          }).addTo(state.leafletResultMap);
+        } else {
+          if (state.leafletResultTileLayer) {
+            state.leafletResultMap.removeLayer(state.leafletResultTileLayer);
+          }
+          state.leafletResultTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
           }).addTo(state.leafletResultMap);
         }
 
