@@ -3543,6 +3543,116 @@
       });
     }
 
+
+
+JavaScript
+    // -------------------------------------------------------------------------
+    // 9C. NON-ADJACENT ("DISJOINT") MULTI-SELECT & BATCH EDITING
+    // -------------------------------------------------------------------------
+    function getSortedSelectedIndices() {
+      return Array.from(state.selectedIndices)
+        .filter((i) => typeof i === 'number' && i >= 0 && i < state.sequence.length)
+        .sort((a, b) => a - b);
+    }
+
+    function selectFirstAndLastNotes() {
+      if (state.mode !== 'sequence' || state.sequence.length < 2) return;
+      if (state.isPlayingSequence) pauseSequencePlayback();
+
+      const firstIdx = 0;
+      const lastIdx = state.sequence.length - 1;
+      state.selectedIndices.clear();
+      state.selectedIndices.add(firstIdx);
+      state.selectedIndices.add(lastIdx);
+      state.selectionAnchor = lastIdx;
+      state.playbackIndex = firstIdx;
+      state.hasExplicitStartNote = true;
+
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      updateSelectedNoteBanner();
+      renderStaff(false);
+    }
+
+    function setSelectedNotesPitch(targetMidi) {
+      const indices = getSortedSelectedIndices();
+      if (indices.length === 0 || typeof targetMidi !== 'number') return;
+
+      const clampedMidi = Math.max(START_MIDI, Math.min(END_MIDI, targetMidi));
+      let changed = false;
+
+      indices.forEach((idx) => {
+        if (state.sequence[idx] && state.sequence[idx].midi !== clampedMidi) {
+          state.sequence[idx].midi = clampedMidi;
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveCompositionToStorage();
+        updateSequenceButtons();
+        updateSelectedNoteBanner();
+        updateReadoutBar(clampedMidi);
+        playPianoTone(clampedMidi, 0.35);
+        renderStaff(false);
+      }
+    }
+
+    function initNonAdjacentSelectionControls() {
+      const banner = document.getElementById('selectedNoteBanner');
+      const selectAllBtn = document.getElementById('selectAllNotesBtn');
+      const labelEl = document.getElementById('selectedNoteLabel');
+      if (!banner || !selectAllBtn) return;
+
+      // Add "1st & Last" quick-select button
+      if (!document.getElementById('selectFirstLastBtn')) {
+        const firstLastBtn = document.createElement('button');
+        firstLastBtn.id = 'selectFirstLastBtn';
+        firstLastBtn.type = 'button';
+        firstLastBtn.className = 'px-1.5 py-0.5 rounded bg-amber-700 hover:bg-amber-800 text-white font-bold text-[10px]';
+        firstLastBtn.title = 'Select first and last notes (non-adjacent) so you can edit both together';
+        firstLastBtn.textContent = '1st & Last';
+        firstLastBtn.addEventListener('click', selectFirstAndLastNotes);
+        selectAllBtn.insertAdjacentElement('afterend', firstLastBtn);
+      }
+
+      // Add "Set Pitch" button using last played key or active tuner pitch
+      if (!document.getElementById('batchSetPitchBtn')) {
+        const setPitchBtn = document.createElement('button');
+        setPitchBtn.id = 'batchSetPitchBtn';
+        setPitchBtn.type = 'button';
+        setPitchBtn.className = 'px-1.5 py-0.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px]';
+        setPitchBtn.title = 'Set all selected notes to the last played piano/computer key (or mic tuner note)';
+        setPitchBtn.textContent = '= Key';
+        setPitchBtn.addEventListener('click', () => {
+          const pitchToApply = state.lastPlayedMidi ?? state.tunerDetectedMidi;
+          if (pitchToApply !== null && pitchToApply !== undefined) {
+            setSelectedNotesPitch(pitchToApply);
+          }
+        });
+        const octUpBtn = document.getElementById('batchOctUpBtn');
+        if (octUpBtn) {
+          octUpBtn.insertAdjacentElement('afterend', setPitchBtn);
+        }
+      }
+
+      // Enhance banner label so non-adjacent picks show exact note numbers (e.g. "#1, #9 (2 notes)")
+      const origUpdateBanner = updateSelectedNoteBanner;
+      updateSelectedNoteBanner = function () {
+        origUpdateBanner();
+        const sorted = getSortedSelectedIndices();
+        if (sorted.length > 1 && !state.loopSelectionActive && labelEl) {
+          const isContiguous = sorted.every((val, i) => i === 0 || val === sorted[i - 1] + 1);
+          if (!isContiguous) {
+            const shown = sorted.slice(0, 5).map((i) => `#${i + 1}`).join(', ');
+            const suffix = sorted.length > 5 ? `, +${sorted.length - 5} more` : '';
+            labelEl.textContent = `Picked ${shown}${suffix} (${sorted.length} notes)`;
+          }
+        }
+      };
+    }
+
     // -------------------------------------------------------------------------
     // 10. INITIALIZATION
     // -------------------------------------------------------------------------
