@@ -142,6 +142,16 @@
           <span>🎙️ Mic Tuner</span>
         </button>
 
+        <!-- Practice Gear Button -->
+        <button
+          id="openGearModalBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-xs sm:text-sm font-medium text-amber-300 transition flex items-center gap-1.5"
+          title="Recommended mics, audio interfaces, and brass/guitar gear"
+        >
+          <span>🎛️ Gear</span>
+        </button>
+
         <!-- Mode Switcher (Compose is Default) -->
         <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800">
           <button
@@ -214,7 +224,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Sustain Hold Selector (keeps note locked while ringing/decaying) -->
+          <!-- Sustain Hold Selector -->
           <div class="flex items-center gap-1.5 bg-zinc-950 px-2.5 py-1.5 rounded-xl border border-zinc-800 text-xs">
             <label for="tunerHoldSelect" class="text-zinc-400 font-medium">Hold:</label>
             <select
@@ -305,7 +315,7 @@
             </span>
           </div>
 
-          <!-- B♭ Trumpet Valve Diagram inside Tuner (Visible in Trumpet mode or always informative) -->
+          <!-- B♭ Trumpet Valve Diagram inside Tuner -->
           <div id="tunerTrumpetValveBox" class="hidden items-center justify-between bg-sky-950/40 border border-sky-500/30 rounded-xl px-3 py-2">
             <div>
               <span class="text-[10px] uppercase tracking-wider font-bold text-sky-300 block">B♭ Trumpet Valves</span>
@@ -369,19 +379,12 @@
 
             <!-- Precision SVG Cent Meter -->
             <svg viewBox="0 0 360 125" class="w-full max-w-md h-28 overflow-visible" role="img" aria-label="Chromatic Tuner Cents Gauge">
-              <!-- Colored Accuracy Zones along Arc (center 180, 115, radius 92) -->
-              <!-- Flat Zone (-50 to -15 cents) -->
               <path d="M 98 73 A 92 92 0 0 1 156 26" fill="none" stroke="#f43f5e" stroke-width="8" stroke-linecap="round" opacity="0.35" />
-              <!-- Near Flat (-15 to -5 cents) -->
               <path d="M 156 26 A 92 92 0 0 1 172 23.5" fill="none" stroke="#f59e0b" stroke-width="8" opacity="0.55" />
-              <!-- In-Tune Sweet Spot (-5 to +5 cents) -->
               <path d="M 172 23.5 A 92 92 0 0 1 188 23.5" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" />
-              <!-- Near Sharp (+5 to +15 cents) -->
               <path d="M 188 23.5 A 92 92 0 0 1 204 26" fill="none" stroke="#f59e0b" stroke-width="8" opacity="0.55" />
-              <!-- Sharp Zone (+15 to +50 cents) -->
               <path d="M 204 26 A 92 92 0 0 1 262 73" fill="none" stroke="#f43f5e" stroke-width="8" stroke-linecap="round" opacity="0.35" />
 
-              <!-- Tick Marks every 10 cents -->
               <g id="tunerScaleTicks" stroke="#71717a" stroke-width="1.5">
                 <line x1="180" y1="14" x2="180" y2="28" stroke="#10b981" stroke-width="2.5" />
                 <line x1="154" y1="18" x2="158" y2="30" />
@@ -394,13 +397,11 @@
                 <line x1="269" y1="70" x2="258" y2="76" />
               </g>
 
-              <!-- Rotating Needle Group -->
               <g id="tunerNeedleGroup" class="tuner-needle" transform="rotate(0 180 115)">
                 <line id="tunerNeedleLine" x1="180" y1="115" x2="180" y2="22" stroke="#e4e4e7" stroke-width="3" stroke-linecap="round" />
                 <circle id="tunerNeedleTip" cx="180" cy="22" r="4" fill="#e4e4e7" />
               </g>
 
-              <!-- Pivot Cap -->
               <circle cx="180" cy="115" r="8" fill="#27272a" stroke="#71717a" stroke-width="2" />
             </svg>
 
@@ -413,7 +414,7 @@
             </div>
           </div>
 
-          <!-- Instrument Quick-Reference Tuning Targets (Click to hear reference pitch!) -->
+          <!-- Instrument Quick-Reference Tuning Targets -->
           <div class="bg-zinc-950/80 border border-zinc-800/90 rounded-2xl p-3">
             <div class="flex items-center justify-between mb-2">
               <span id="tunerTargetsTitle" class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
@@ -422,7 +423,7 @@
               <span class="text-[10px] text-zinc-500">Auto-highlights closest pitch</span>
             </div>
             <div id="tunerTargetButtons" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              <!-- Populated dynamically for Guitar or B♭ Trumpet -->
+              <!-- Populated dynamically -->
             </div>
           </div>
         </div>
@@ -431,7 +432,6 @@
 
     <!-- Real-Time Telemetry & B♭ Trumpet Reference Bar -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-      <!-- Concert Note -->
       <div class="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
         <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Concert Pitch</span>
         <div class="mt-1 flex items-baseline justify-between">
@@ -440,7 +440,6 @@
         </div>
       </div>
 
-      <!-- Frequency (Hz) -->
       <div class="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
         <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Frequency (Hz)</span>
         <div class="mt-1 flex items-baseline justify-between">
@@ -449,7 +448,6 @@
         </div>
       </div>
 
-      <!-- B♭ Trumpet Transposed Note -->
       <div class="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
         <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">B♭ Trumpet Written</span>
         <div class="mt-1 flex items-baseline justify-between">
@@ -458,11 +456,9 @@
         </div>
       </div>
 
-      <!-- B♭ Trumpet Valve Fingering -->
       <div class="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
         <div class="flex items-center justify-between">
           <span class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Trumpet Valves</span>
-          <!-- Mini 3-valve visual indicator -->
           <div class="flex items-center gap-1" aria-hidden="true">
             <span id="valve1Dot" class="w-3 h-3 rounded-full border border-zinc-500 bg-zinc-800 transition-colors"></span>
             <span id="valve2Dot" class="w-3 h-3 rounded-full border border-zinc-500 bg-zinc-800 transition-colors"></span>
@@ -502,6 +498,9 @@
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
+          <span id="playbackCursorBadge" class="hidden items-center px-2.5 py-0.5 rounded-full text-xs font-mono-code font-bold bg-sky-100 text-sky-900 border border-sky-300">
+            Start: #1
+          </span>
           <span id="noteCountBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono-code font-bold bg-amber-100 text-amber-900 border border-amber-300">
             0 Notes
           </span>
@@ -518,11 +517,11 @@
             CONCERT GRAND STAFF
           </span>
           <span id="staffStatusText" class="text-xs sm:text-sm font-medium text-stone-600">
-            Every key you press is remembered on the staff
+            Click any note to select start point, or press Play
           </span>
         </div>
 
-        <!-- Composition Playback, Loop, Tempo & Clear Controls -->
+        <!-- Composition Playback, Restart, Loop, Tempo & Clear Controls -->
         <div id="seqControls" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <!-- Tempo Control -->
           <div class="flex items-center gap-1.5 bg-stone-200/80 px-2.5 py-1 rounded-lg border border-stone-300 text-xs text-stone-800">
@@ -537,11 +536,23 @@
             />
           </div>
 
+          <!-- Jump to Beginning (Reset Playhead to #1) -->
+          <button
+            id="restartSeqBtn"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 disabled:opacity-40 disabled:pointer-events-none text-stone-800 border border-stone-300 text-xs font-bold shadow-sm transition"
+            title="Jump playhead back to Note #1"
+            disabled
+          >
+            ⏮
+          </button>
+
+          <!-- Play / Pause (Resumes from paused note or starts from selected note) -->
           <button
             id="playSeqBtn"
             type="button"
             class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-semibold shadow-sm transition flex items-center gap-1"
-            title="Play or Stop composition (Space)"
+            title="Play from selected/paused note, or Pause playback (Space)"
             disabled
           >
             <span id="playBtnIcon">▶</span>
@@ -647,7 +658,7 @@
         <!-- Selected Note(s) Batch Context Banner -->
         <div id="selectedNoteBanner" class="hidden flex-wrap items-center gap-1.5 bg-amber-100/95 border border-amber-400 px-2.5 py-1 rounded-lg text-xs text-amber-950 shadow-sm">
           <span id="selectedNoteLabel" class="font-bold">1 Note Selected</span>
-          <span class="text-amber-800/80 hidden xl:inline text-[11px]">• Shift+Click range / Ctrl+Click toggle</span>
+          <span class="text-amber-800/80 hidden xl:inline text-[11px]">• Space plays from here</span>
           <div class="inline-flex items-center gap-1 ml-1">
             <button
               id="batchOctDownBtn"
@@ -738,7 +749,7 @@
           </div>
         </div>
         <div class="text-[11px] text-stone-500 shrink-0">
-          Click note • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">Shift+Click</kbd> range • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">1-5</kbd> duration • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">↑/↓</kbd> pitch • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">Space</kbd> play
+          Click note to set start point • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">Space</kbd> play/pause • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">1-5</kbd> duration • <kbd class="px-1 py-0.5 bg-stone-200 rounded text-stone-700 font-mono-code">↑/↓</kbd> pitch
         </div>
       </div>
     </section>
@@ -780,12 +791,111 @@
 
   </main>
 
-  <!-- Subtle Footer -->
-  <footer class="text-center text-xs text-zinc-500 py-3 px-4 border-t border-zinc-900">
-    Every key pressed is saved to your composition • Use <strong class="text-zinc-400">Undo</strong> or <strong class="text-rose-400">Clear</strong> anytime to reset the staff.
+  <!-- Practice Gear & Affiliate Links Modal -->
+  <div id="gearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl text-zinc-100">
+      <div class="flex items-center justify-between pb-3 border-b border-zinc-800">
+        <div>
+          <h3 class="text-base font-bold text-amber-300">Recommended Practice &amp; Recording Gear</h3>
+          <p class="text-xs text-zinc-400">Useful accessories for mic tuning, brass, guitar, and home sessions</p>
+        </div>
+        <button id="closeGearModalBtn" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold">✕</button>
+      </div>
+
+      <div id="gearItemsContainer" class="mt-4 flex flex-col gap-2.5 max-h-72 overflow-y-auto pr-1">
+        <!-- Populated dynamically via JS using AFFILIATE_TAG -->
+      </div>
+
+      <p id="affiliateDisclosureText" class="mt-4 pt-3 border-t border-zinc-800 text-[11px] text-zinc-400 leading-relaxed">
+        As an Amazon Associate I earn from qualifying purchases.
+      </p>
+    </div>
+  </div>
+
+  <!-- Subtle Footer with Affiliate Disclosure -->
+  <footer class="text-center text-xs text-zinc-500 py-3 px-4 border-t border-zinc-900 flex flex-col gap-1">
+    <div>
+      Click any note on the staff to set your playback starting point • Press <strong class="text-zinc-400">Space</strong> to Play / Pause &amp; Resume.
+    </div>
+    <div id="footerAffiliateNotice" class="text-[11px] text-zinc-500">
+      As an Amazon Associate I earn from qualifying purchases.
+    </div>
   </footer>
 
   <script>
+    // -------------------------------------------------------------------------
+    // 0. AFFILIATE CONFIGURATION (Drop in your new Associate tag once active)
+    // -------------------------------------------------------------------------
+    const AMAZON_AFFILIATE_TAG = ''; // Example: 'yourtag-20'
+
+    const PRACTICE_GEAR_CATALOG = [
+      {
+        title: 'Clip-On Instrument Microphone',
+        category: 'Mic Tuner • Brass & Acoustic',
+        query: 'clip on instrument microphone brass acoustic',
+        note: 'Reduces room noise when tracking sustained notes with the mic tuner.'
+      },
+      {
+        title: 'Compact USB Audio Interface',
+        category: 'Home Recording • Laptop & PC',
+        query: 'usb audio interface 2 channel music recording',
+        note: 'Clean preamps for guitar, vocals, and session demos.'
+      },
+      {
+        title: 'Trumpet Valve Oil & Slide Grease Kit',
+        category: 'B♭ Trumpet Maintenance',
+        query: 'trumpet valve oil and tuning slide grease kit',
+        note: 'Keeps valves quick and slides smooth during daily practice.'
+      },
+      {
+        title: 'Folding Sheet Music / Tablet Stand',
+        category: 'Rehearsal & Studio',
+        query: 'collapsible music stand portable rehearsal',
+        note: 'Keeps lyrics, charts, or your screen at eye level while playing.'
+      }
+    ];
+
+    function buildAmazonSearchUrl(searchQuery) {
+      const encoded = encodeURIComponent(searchQuery);
+      const base = `https://www.amazon.com/s?k=${encoded}`;
+      if (AMAZON_AFFILIATE_TAG && AMAZON_AFFILIATE_TAG.trim().length > 0) {
+        return `${base}&tag=${encodeURIComponent(AMAZON_AFFILIATE_TAG.trim())}`;
+      }
+      return base;
+    }
+
+    function renderGearModal() {
+      const container = document.getElementById('gearItemsContainer');
+      const noticeEl = document.getElementById('footerAffiliateNotice');
+      const modalDiscEl = document.getElementById('affiliateDisclosureText');
+
+      const hasTag = Boolean(AMAZON_AFFILIATE_TAG && AMAZON_AFFILIATE_TAG.trim().length > 0);
+      const disclosure = hasTag
+        ? `As an Amazon Associate I earn from qualifying purchases (Tag: ${AMAZON_AFFILIATE_TAG.trim()}).`
+        : 'As an Amazon Associate I earn from qualifying purchases. (Set AMAZON_AFFILIATE_TAG once your Associates tag is active.)';
+
+      noticeEl.textContent = disclosure;
+      modalDiscEl.textContent = disclosure;
+
+      container.innerHTML = '';
+      PRACTICE_GEAR_CATALOG.forEach((item) => {
+        const card = document.createElement('a');
+        card.href = buildAmazonSearchUrl(item.query);
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer sponsored';
+        card.className = 'block p-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/40 transition';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-zinc-100">${item.title}</span>
+            <span class="text-xs font-semibold text-amber-400 shrink-0">View on Amazon ↗</span>
+          </div>
+          <div class="text-[10px] font-mono-code uppercase tracking-wider text-sky-400 mt-0.5">${item.category}</div>
+          <p class="text-xs text-zinc-400 mt-1">${item.note}</p>
+        `;
+        container.appendChild(card);
+      });
+    }
+
     // -------------------------------------------------------------------------
     // 1. MUSICAL DATA & THEORY CONSTANTS
     // -------------------------------------------------------------------------
@@ -894,6 +1004,7 @@
       selectedDuration: 'quarter',
       selectedIndices: new Set(),
       selectionAnchor: null,
+      playbackIndex: 0,
       isLooping: false,
       showLabels: true,
       keyboardBaseOctave: 4,
@@ -1060,13 +1171,42 @@
       document.getElementById('valve3Dot').className = info.valves.includes('3') ? vOn : vOff;
     }
 
+    function clampPlaybackIndex() {
+      if (state.sequence.length === 0) {
+        state.playbackIndex = 0;
+      } else if (state.playbackIndex < 0 || state.playbackIndex >= state.sequence.length) {
+        state.playbackIndex = 0;
+      }
+    }
+
+    function updatePlayheadHighlight() {
+      state.sequence.forEach((n, i) => {
+        n.highlight = state.sequence.length > 0 && i === state.playbackIndex && (state.isPlayingSequence || state.playbackIndex > 0);
+      });
+    }
+
     function updateSequenceButtons() {
       const hasNotes = state.sequence.length > 0;
+      clampPlaybackIndex();
+
       document.getElementById('playSeqBtn').disabled = !hasNotes;
+      document.getElementById('restartSeqBtn').disabled = !hasNotes || (state.playbackIndex === 0 && !state.isPlayingSequence);
       document.getElementById('copySeqBtn').disabled = !hasNotes;
       document.getElementById('undoSeqBtn').disabled = !hasNotes || state.isPlayingSequence;
       document.getElementById('clearSeqBtn').disabled = !hasNotes || state.isPlayingSequence;
       document.getElementById('noteCountBadge').textContent = `${state.sequence.length} Note${state.sequence.length === 1 ? '' : 's'}`;
+
+      const cursorBadge = document.getElementById('playbackCursorBadge');
+      if (hasNotes && state.mode === 'sequence') {
+        cursorBadge.classList.remove('hidden');
+        cursorBadge.classList.add('inline-flex');
+        cursorBadge.textContent = state.isPlayingSequence
+          ? `Playing #${state.playbackIndex + 1}`
+          : (state.playbackIndex > 0 ? `Paused @ #${state.playbackIndex + 1}` : 'Start: #1');
+      } else {
+        cursorBadge.classList.add('hidden');
+        cursorBadge.classList.remove('inline-flex');
+      }
 
       const concertStr = hasNotes
         ? state.sequence.map((n) => `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`).join(' ')
@@ -1092,6 +1232,8 @@
         state.selectedIndices.add(i);
       }
       state.selectionAnchor = 0;
+      state.playbackIndex = 0;
+      updateSequenceButtons();
       updateSelectedNoteBanner();
       renderStaff(false);
     }
@@ -1127,6 +1269,8 @@
       if (state.selectedIndices.size === 0) return;
       state.sequence = state.sequence.filter((_, idx) => !state.selectedIndices.has(idx));
       clearNoteSelection();
+      clampPlaybackIndex();
+      updatePlayheadHighlight();
       saveCompositionToStorage();
       updateSequenceButtons();
       renderStaff(false);
@@ -1148,7 +1292,7 @@
           const noteObj = state.sequence[singleIdx];
           const info = midiToInfo(noteObj.midi);
           const name = state.notationTab === 'trumpet' ? info.trumpetLabel : info.label;
-          label.textContent = `Editing #${singleIdx + 1} (${name})`;
+          label.textContent = `Selected #${singleIdx + 1} (${name})`;
         } else {
           const sorted = Array.from(state.selectedIndices).sort((a, b) => a - b);
           label.textContent = `${count} Notes Selected (#${sorted[0] + 1}–#${sorted[sorted.length - 1] + 1})`;
@@ -1305,9 +1449,16 @@
       if (isSelected || isActive) {
         g.appendChild(createSvgEl('rect', {
           x: x - 18, y: 18, width: 36, height: 235, rx: 8,
-          fill: isActive ? 'rgba(245, 158, 11, 0.22)' : 'rgba(2, 132, 199, 0.14)',
+          fill: isActive ? 'rgba(245, 158, 11, 0.24)' : 'rgba(2, 132, 199, 0.14)',
           stroke: isActive ? '#d97706' : '#0284c7',
-          'stroke-width': '1.2'
+          'stroke-width': isActive ? '1.6' : '1.2'
+        }));
+      }
+
+      if (isActive && typeof noteIndex === 'number') {
+        g.appendChild(createSvgEl('polygon', {
+          points: `${x - 5},11 ${x + 5},11 ${x},17`,
+          fill: '#d97706'
         }));
       }
 
@@ -1378,6 +1529,11 @@
       if (typeof noteIndex === 'number') {
         g.addEventListener('click', (e) => {
           e.stopPropagation();
+
+          if (state.isPlayingSequence) {
+            pauseSequencePlayback();
+          }
+
           if (e.shiftKey && state.selectionAnchor !== null) {
             const start = Math.min(state.selectionAnchor, noteIndex);
             const end = Math.max(state.selectionAnchor, noteIndex);
@@ -1387,6 +1543,7 @@
             for (let i = start; i <= end; i++) {
               state.selectedIndices.add(i);
             }
+            state.playbackIndex = start;
           } else if (e.ctrlKey || e.metaKey) {
             if (state.selectedIndices.has(noteIndex)) {
               state.selectedIndices.delete(noteIndex);
@@ -1394,11 +1551,17 @@
               state.selectedIndices.add(noteIndex);
             }
             state.selectionAnchor = noteIndex;
+            state.playbackIndex = noteIndex;
           } else {
             state.selectedIndices.clear();
             state.selectedIndices.add(noteIndex);
             state.selectionAnchor = noteIndex;
+            state.playbackIndex = noteIndex;
           }
+
+          updatePlayheadHighlight();
+          updatePlayButtonAppearance();
+          updateSequenceButtons();
 
           const item = state.sequence[noteIndex];
           if (item) {
@@ -1567,6 +1730,7 @@
       'f': 5,  't': 6,  'g': 7,  'y': 8,  'h': 9,
       'u': 10, 'j': 11, 'k': 12, 'o': 13, 'l': 14
     };
+    const heldComputerKeyToMidi = new Map();
 
     function buildPianoKeyboard() {
       const container = document.getElementById('pianoContainer');
@@ -1635,6 +1799,9 @@
           duration: state.selectedDuration,
           highlight: false
         });
+        state.playbackIndex = 0;
+        updatePlayheadHighlight();
+        updatePlayButtonAppearance();
         saveCompositionToStorage();
         updateSequenceButtons();
         renderStaff(true);
@@ -1696,6 +1863,15 @@
       window.addEventListener('pointercancel', endPointer);
 
       window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const gearModal = document.getElementById('gearModal');
+          if (gearModal && !gearModal.classList.contains('hidden')) {
+            e.preventDefault();
+            toggleGearModal(false);
+            return;
+          }
+        }
+
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
 
         if (e.key === 'Tab') {
@@ -1747,17 +1923,20 @@
         }
 
         if (e.repeat) return;
-        const offset = KEYBOARD_MAP[e.key.toLowerCase()];
+        const keyLower = e.key.toLowerCase();
+        const offset = KEYBOARD_MAP[keyLower];
         if (offset !== undefined) {
           const midi = (state.keyboardBaseOctave + 1) * 12 + offset;
+          heldComputerKeyToMidi.set(keyLower, midi);
           pressNote(midi);
         }
       });
 
       window.addEventListener('keyup', (e) => {
-        const offset = KEYBOARD_MAP[e.key.toLowerCase()];
-        if (offset !== undefined) {
-          const midi = (state.keyboardBaseOctave + 1) * 12 + offset;
+        const keyLower = e.key.toLowerCase();
+        if (heldComputerKeyToMidi.has(keyLower)) {
+          const midi = heldComputerKeyToMidi.get(keyLower);
+          heldComputerKeyToMidi.delete(keyLower);
           releaseNote(midi);
         }
       });
@@ -1769,61 +1948,107 @@
     }
 
     // -------------------------------------------------------------------------
-    // 7. COMPOSITION PLAYBACK, CLEAR, COPY & PRESET RIFF
+    // 7. COMPOSITION PLAYBACK (PAUSE/RESUME + START FROM SELECTED), CLEAR, COPY
     // -------------------------------------------------------------------------
     let playbackTimer = null;
 
-    function stopSequencePlayback() {
+    function updatePlayButtonAppearance() {
+      const iconEl = document.getElementById('playBtnIcon');
+      const textEl = document.getElementById('playBtnText');
+      if (state.isPlayingSequence) {
+        iconEl.textContent = '⏸';
+        textEl.textContent = 'Pause';
+      } else {
+        iconEl.textContent = '▶';
+        textEl.textContent = state.playbackIndex > 0 ? 'Resume' : 'Play';
+      }
+    }
+
+    function pauseSequencePlayback() {
       state.isPlayingSequence = false;
       if (playbackTimer) {
         clearTimeout(playbackTimer);
         playbackTimer = null;
       }
-      state.sequence.forEach((n) => { n.highlight = false; });
-      document.getElementById('playBtnIcon').textContent = '▶';
-      document.getElementById('playBtnText').textContent = 'Play';
+      clampPlaybackIndex();
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
       updateSequenceButtons();
       renderStaff(false);
     }
 
+    function resetPlaybackToStart() {
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+      }
+      state.playbackIndex = 0;
+      clearNoteSelection();
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      renderStaff(false);
+      const scroller = document.getElementById('staffScrollContainer');
+      if (scroller) scroller.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+
     function togglePlaySequence() {
       if (state.isPlayingSequence) {
-        stopSequencePlayback();
+        pauseSequencePlayback();
         return;
       }
       if (state.sequence.length === 0) return;
 
       setMode('sequence');
+      clampPlaybackIndex();
       state.isPlayingSequence = true;
-      document.getElementById('playBtnIcon').textContent = '■';
-      document.getElementById('playBtnText').textContent = 'Stop';
+      updatePlayButtonAppearance();
       updateSequenceButtons();
 
-      let idx = 0;
       const stepPlayback = () => {
         if (!state.isPlayingSequence) return;
-        state.sequence.forEach((n) => { n.highlight = false; });
 
-        if (idx >= state.sequence.length) {
+        if (state.playbackIndex >= state.sequence.length) {
           if (state.isLooping) {
-            idx = 0;
+            state.playbackIndex = 0;
           } else {
-            stopSequencePlayback();
+            state.playbackIndex = 0;
+            state.isPlayingSequence = false;
+            if (playbackTimer) {
+              clearTimeout(playbackTimer);
+              playbackTimer = null;
+            }
+            state.sequence.forEach((n) => { n.highlight = false; });
+            updatePlayButtonAppearance();
+            updateSequenceButtons();
+            renderStaff(false);
             return;
           }
         }
 
-        const noteObj = state.sequence[idx];
-        noteObj.highlight = true;
+        const currentIdx = state.playbackIndex;
+        state.sequence.forEach((n, i) => { n.highlight = i === currentIdx; });
+
+        const noteObj = state.sequence[currentIdx];
         const durObj = DURATIONS[noteObj.duration] || DURATIONS.quarter;
         const beatSeconds = 60 / state.tempoBpm;
         const noteSeconds = durObj.beats * beatSeconds;
 
         playPianoTone(noteObj.midi, Math.max(0.12, noteSeconds * 0.88));
         updateReadoutBar(noteObj.midi);
+        updateSequenceButtons();
         renderStaff(false);
 
-        idx++;
+        const scroller = document.getElementById('staffScrollContainer');
+        if (scroller) {
+          const noteX = 108 + currentIdx * 56;
+          const viewLeft = scroller.scrollLeft;
+          const viewRight = viewLeft + scroller.clientWidth;
+          if (noteX < viewLeft + 80 || noteX > viewRight - 100) {
+            scroller.scrollTo({ left: Math.max(0, noteX - 180), behavior: 'smooth' });
+          }
+        }
+
+        state.playbackIndex = currentIdx + 1;
         playbackTimer = setTimeout(stepPlayback, noteSeconds * 1000);
       };
 
@@ -1831,10 +2056,14 @@
     }
 
     function clearComposition() {
-      stopSequencePlayback();
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+      }
       state.sequence = [];
+      state.playbackIndex = 0;
       clearNoteSelection();
       saveCompositionToStorage();
+      updatePlayButtonAppearance();
       updateSequenceButtons();
       renderStaff(false);
     }
@@ -1860,7 +2089,7 @@
 
     function setMode(newMode) {
       if (newMode !== 'sequence' && newMode !== 'live') return;
-      if (state.isPlayingSequence) stopSequencePlayback();
+      if (state.isPlayingSequence) pauseSequencePlayback();
       state.mode = newMode;
 
       const seqBtn = document.getElementById('modeSeqBtn');
@@ -1870,18 +2099,19 @@
       if (newMode === 'sequence') {
         seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
         liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
-        statusText.textContent = 'Every key you press is remembered on the staff';
+        statusText.textContent = 'Click any note to select start point, or press Play';
       } else {
         liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
         seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
         statusText.textContent = 'Live monitor — displays held keys & chords in real time';
       }
 
+      updateSequenceButtons();
       renderStaff(false);
     }
 
     function loadConcertRiffPreset() {
-      stopSequencePlayback();
+      if (state.isPlayingSequence) pauseSequencePlayback();
       setMode('sequence');
       const riffNotes = [
         { midi: 57, duration: 'eighth' },
@@ -1895,7 +2125,10 @@
         { midi: 59, duration: 'half' }
       ];
       state.sequence = riffNotes.map((n) => ({ midi: n.midi, duration: n.duration, highlight: false }));
+      state.playbackIndex = 0;
+      clearNoteSelection();
       saveCompositionToStorage();
+      updatePlayButtonAppearance();
       updateSequenceButtons();
       updateReadoutBar(riffNotes[0].midi);
       renderStaff(true);
@@ -2071,7 +2304,6 @@
       const levelBar = document.getElementById('tunerInputLevelBar');
       if (levelBar) levelBar.style.width = `${levelPercent}%`;
 
-      // Lowered threshold so sustained, decaying guitar and trumpet notes stay tracked
       if (rms < 0.005) return null;
 
       const minLag = Math.max(2, Math.floor(sampleRate / 1350));
@@ -2147,7 +2379,6 @@
       if (!freq) {
         const elapsedSincePitch = now - lastValidPitchTime;
 
-        // Only reset auto-write lock after sustained silence so brief ring dips don't re-trigger
         if (elapsedSincePitch > 650) {
           candidateMidi = null;
           candidateStartTime = 0;
@@ -2156,7 +2387,6 @@
           if (lockBar) lockBar.style.width = '0%';
         }
 
-        // Keep last detected note visible across sustain hold window (default 3.0s)
         if (lastSustainedFreq && elapsedSincePitch <= state.tunerHoldMs) {
           const remainingSec = Math.max(0.1, ((state.tunerHoldMs - elapsedSincePitch) / 1000)).toFixed(1);
           badgeEl.textContent = `Holding (${remainingSec}s)`;
@@ -2191,7 +2421,6 @@
       const nearestMidi = Math.round(midiFloat);
       const rawCents = Math.max(-50, Math.min(50, Math.round((midiFloat - nearestMidi) * 100)));
 
-      // Stronger smoothing so needle stays steady while playing sustained notes
       smoothedCents = smoothedCents * 0.72 + rawCents * 0.28;
       const displayCents = Math.round(smoothedCents);
 
@@ -2398,6 +2627,9 @@
         duration: state.selectedDuration,
         highlight: false
       });
+      state.playbackIndex = 0;
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
       saveCompositionToStorage();
       updateSequenceButtons();
       updateReadoutBar(midi);
@@ -2414,21 +2646,41 @@
       }
     }
 
+    function toggleGearModal(show) {
+      const modal = document.getElementById('gearModal');
+      if (show) {
+        renderGearModal();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
     // -------------------------------------------------------------------------
     // 10. INITIALIZATION
     // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
+      renderGearModal();
       loadCompositionFromStorage();
       drawStaticGrandStaff(960);
       buildPianoKeyboard();
       initPianoPointerEvents();
       setSelectedDuration('quarter', false);
       updateLoopButton();
+      updatePlayButtonAppearance();
       setMode('sequence');
       renderTunerTargetButtons();
       if (state.sequence.length > 0) {
         updateReadoutBar(state.sequence[state.sequence.length - 1].midi);
       }
+
+      document.getElementById('openGearModalBtn').addEventListener('click', () => toggleGearModal(true));
+      document.getElementById('closeGearModalBtn').addEventListener('click', () => toggleGearModal(false));
+      document.getElementById('gearModal').addEventListener('click', (e) => {
+        if (e.target.id === 'gearModal') toggleGearModal(false);
+      });
 
       document.getElementById('toggleTunerPanelBtn').addEventListener('click', () => toggleTunerPanel());
       document.getElementById('collapseTunerBtn').addEventListener('click', () => toggleTunerPanel(false));
@@ -2496,6 +2748,7 @@
       });
 
       document.getElementById('loadRiffBtn').addEventListener('click', loadConcertRiffPreset);
+      document.getElementById('restartSeqBtn').addEventListener('click', resetPlaybackToStart);
       document.getElementById('playSeqBtn').addEventListener('click', togglePlaySequence);
       document.getElementById('loopSeqBtn').addEventListener('click', () => {
         state.isLooping = !state.isLooping;
@@ -2506,8 +2759,11 @@
       document.getElementById('undoSeqBtn').addEventListener('click', () => {
         if (state.sequence.length > 0 && !state.isPlayingSequence) {
           state.sequence.pop();
+          clampPlaybackIndex();
+          updatePlayheadHighlight();
           updateSelectedNoteBanner();
           saveCompositionToStorage();
+          updatePlayButtonAppearance();
           updateSequenceButtons();
           renderStaff(true);
         }
