@@ -849,6 +849,26 @@
       </div>
     </section>
 
+    <!-- Compact Gear Strip Below Piano (Alongside Header Gear Modal) -->
+    <section class="bg-zinc-900/90 border border-zinc-800/90 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold text-amber-300">🎛️ Studio &amp; Practice Gear</span>
+          <span class="text-[11px] text-zinc-400">Optional tools for tuning, brass, guitar, and home recording</span>
+        </div>
+        <button
+          id="openAllGearFromStripBtn"
+          type="button"
+          class="text-xs font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2"
+        >
+          View full list →
+        </button>
+      </div>
+      <div id="gearStripContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
   </main>
 
   <!-- Paste Notes Fallback Modal -->
@@ -915,9 +935,9 @@
 
   <script>
     // -------------------------------------------------------------------------
-    // 0. AFFILIATE CONFIGURATION (Drop in your new Associate tag once active)
+    // 0. AFFILIATE CONFIGURATION (Active tag: grandillusion-20)
     // -------------------------------------------------------------------------
-const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
+    const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
 
     const PRACTICE_GEAR_CATALOG = [
       {
@@ -939,6 +959,18 @@ const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
         note: 'Keeps valves quick and slides smooth during daily practice.'
       },
       {
+        title: 'USB MIDI Keyboard Controller',
+        category: 'Keys & Notation Workflow',
+        query: 'usb midi keyboard controller keys',
+        note: 'Hands-on key input for testing melodies, voicings, and arrangements.'
+      },
+      {
+        title: 'Closed-Back Studio Headphones',
+        category: 'Monitoring & Tuning',
+        query: 'closed back studio monitoring headphones',
+        note: 'Clear low-bleed monitoring for pitch checks, piano, and tracking.'
+      },
+      {
         title: 'Folding Sheet Music / Tablet Stand',
         category: 'Rehearsal & Studio',
         query: 'collapsible music stand portable rehearsal',
@@ -955,36 +987,50 @@ const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
       return base;
     }
 
-    function renderGearModal() {
+    function createGearLinkCard(item, compact = false) {
+      const card = document.createElement('a');
+      card.href = buildAmazonSearchUrl(item.query);
+      card.target = '_blank';
+      card.rel = 'noopener noreferrer sponsored';
+      card.className = compact
+        ? 'block p-2.5 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/40 transition'
+        : 'block p-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/40 transition';
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-semibold text-zinc-100">${item.title}</span>
+          <span class="text-[11px] font-semibold text-amber-400 shrink-0">Amazon ↗</span>
+        </div>
+        <div class="text-[10px] font-mono-code uppercase tracking-wider text-sky-400 mt-0.5">${item.category}</div>
+        <p class="text-[11px] sm:text-xs text-zinc-400 mt-1">${item.note}</p>
+      `;
+      return card;
+    }
+
+    function renderGearPlacements() {
       const container = document.getElementById('gearItemsContainer');
+      const stripContainer = document.getElementById('gearStripContainer');
       const noticeEl = document.getElementById('footerAffiliateNotice');
       const modalDiscEl = document.getElementById('affiliateDisclosureText');
 
       const hasTag = Boolean(AMAZON_AFFILIATE_TAG && AMAZON_AFFILIATE_TAG.trim().length > 0);
       const disclosure = hasTag
-        ? `As an Amazon Associate I earn from qualifying purchases (Tag: ${AMAZON_AFFILIATE_TAG.trim()}).`
-        : 'As an Amazon Associate I earn from qualifying purchases. (Set AMAZON_AFFILIATE_TAG once your Associates tag is active.)';
+        ? `As an Amazon Associate I earn from qualifying purchases (Associate ID: ${AMAZON_AFFILIATE_TAG.trim()}).`
+        : 'As an Amazon Associate I earn from qualifying purchases.';
 
       noticeEl.textContent = disclosure;
       modalDiscEl.textContent = disclosure;
 
       container.innerHTML = '';
       PRACTICE_GEAR_CATALOG.forEach((item) => {
-        const card = document.createElement('a');
-        card.href = buildAmazonSearchUrl(item.query);
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer sponsored';
-        card.className = 'block p-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/40 transition';
-        card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-zinc-100">${item.title}</span>
-            <span class="text-xs font-semibold text-amber-400 shrink-0">View on Amazon ↗</span>
-          </div>
-          <div class="text-[10px] font-mono-code uppercase tracking-wider text-sky-400 mt-0.5">${item.category}</div>
-          <p class="text-xs text-zinc-400 mt-1">${item.note}</p>
-        `;
-        container.appendChild(card);
+        container.appendChild(createGearLinkCard(item, false));
       });
+
+      if (stripContainer) {
+        stripContainer.innerHTML = '';
+        PRACTICE_GEAR_CATALOG.slice(0, 3).forEach((item) => {
+          stripContainer.appendChild(createGearLinkCard(item, true));
+        });
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -1096,7 +1142,7 @@ const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
     // -------------------------------------------------------------------------
     const state = {
       mode: 'sequence',
-      clickActionMode: 'append', // 'append' | 'overwrite' | 'insert'
+      clickActionMode: 'append',
       notationTab: 'concert',
       activeMidis: new Set(),
       lastPlayedMidi: null,
@@ -3404,7 +3450,7 @@ const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
     function toggleGearModal(show) {
       const modal = document.getElementById('gearModal');
       if (show) {
-        renderGearModal();
+        renderGearPlacements();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       } else {
@@ -3413,251 +3459,11 @@ const AMAZON_AFFILIATE_TAG = 'grandillusion-20';
       }
     }
 
-
-
-
-
-// -------------------------------------------------------------------------
-    // 9B. CLICK DIRECTLY ON STAFF LINES / SPACES TO ADD A NOTE
-    // -------------------------------------------------------------------------
-    const DIATONIC_TO_SEMITONE = [0, 2, 4, 5, 7, 9, 11]; // C, D, E, F, G, A, B
-
-    function diatonicIndexToMidi(diatIndex) {
-      const octave = Math.floor(diatIndex / 7);
-      const stepInOctave = ((diatIndex % 7) + 7) % 7;
-      return (octave + 1) * 12 + DIATONIC_TO_SEMITONE[stepInOctave];
-    }
-
-    function getSvgPointFromPointerEvent(svgEl, clientX, clientY) {
-      const rect = svgEl.getBoundingClientRect();
-      const vb = svgEl.viewBox.baseVal;
-      const scaleX = vb && rect.width ? (vb.width / rect.width) : 1;
-      const scaleY = vb && rect.height ? (vb.height / rect.height) : 1;
-      return {
-        x: (clientX - rect.left) * scaleX,
-        y: (clientY - rect.top) * scaleY
-      };
-    }
-
-    function midiFromStaffY(svgY) {
-      if (state.notationTab === 'trumpet') {
-        const rawDiat = 38 - Math.round((svgY - TRUMPET_TOP_Y) / HALF_STEP_Y);
-        const clampedDiat = Math.max(24, Math.min(43, rawDiat));
-        const writtenMidi = diatonicIndexToMidi(clampedDiat);
-        return Math.max(START_MIDI, Math.min(END_MIDI, writtenMidi - 2));
-      }
-
-      const splitY = (TREBLE_TOP_Y + 4 * LINE_SPACING + BASS_TOP_Y) / 2;
-      if (svgY <= splitY) {
-        const rawDiat = 38 - Math.round((svgY - TREBLE_TOP_Y) / HALF_STEP_Y);
-        const clampedDiat = Math.max(26, Math.min(43, rawDiat));
-        return Math.max(60, Math.min(END_MIDI, diatonicIndexToMidi(clampedDiat)));
-      } else {
-        const rawDiat = 26 - Math.round((svgY - BASS_TOP_Y) / HALF_STEP_Y);
-        const clampedDiat = Math.max(14, Math.min(27, rawDiat));
-        return Math.max(START_MIDI, Math.min(59, diatonicIndexToMidi(clampedDiat)));
-      }
-    }
-
-    function insertOrAddNoteAtIndex(midi, targetIndex, forceInsert = false) {
-      const newNote = {
-        midi,
-        duration: state.selectedDuration,
-        highlight: false
-      };
-
-      if (state.sequence.length === 0 || targetIndex >= state.sequence.length) {
-        state.sequence.push(newNote);
-        const addedIdx = state.sequence.length - 1;
-        state.selectedIndices.clear();
-        state.selectedIndices.add(addedIdx);
-        state.selectionAnchor = addedIdx;
-        state.playbackIndex = addedIdx;
-        state.hasExplicitStartNote = true;
-        return true;
-      }
-
-      const idx = Math.max(0, Math.min(state.sequence.length - 1, targetIndex));
-
-      if (state.clickActionMode === 'overwrite' && !forceInsert) {
-        state.sequence[idx] = newNote;
-        state.selectedIndices.clear();
-        state.selectedIndices.add(idx);
-        state.selectionAnchor = idx;
-        state.playbackIndex = idx;
-        state.hasExplicitStartNote = true;
-        return false;
-      }
-
-      state.sequence.splice(idx, 0, newNote);
-      state.selectedIndices.clear();
-      state.selectedIndices.add(idx);
-      state.selectionAnchor = idx;
-      state.playbackIndex = idx;
-      state.hasExplicitStartNote = true;
-      return false;
-    }
-
-    function initStaffClickToAddNote() {
-      const svg = document.getElementById('grandStaffSvg');
-      let downClientX = 0;
-      let downClientY = 0;
-      let downOnExistingNote = false;
-
-      svg.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || state.mode !== 'sequence') return;
-        downClientX = e.clientX;
-        downClientY = e.clientY;
-        downOnExistingNote = Boolean(e.target.closest('.staff-note-group'));
-      }, true);
-
-      svg.addEventListener('pointerup', (e) => {
-        if (e.button !== 0 || state.mode !== 'sequence' || state.isPlayingSequence) return;
-        const movedDist = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
-        if (movedDist > 6) return;
-
-        // If the user clicked directly on an existing note head/stem, let the existing
-        // note selection/play handler run unless Key Action is Overwrite and they didn't drag.
-        if (downOnExistingNote && state.clickActionMode !== 'overwrite') return;
-
-        const pt = getSvgPointFromPointerEvent(svg, e.clientX, e.clientY);
-        const midi = midiFromStaffY(pt.y);
-
-        let targetIdx = state.sequence.length;
-        if (state.sequence.length > 0) {
-          const lastNoteX = STAFF_START_X + (state.sequence.length - 1) * STAFF_STEP_X;
-          if (pt.x <= lastNoteX + STAFF_STEP_X * 0.45) {
-            targetIdx = Math.max(0, Math.min(state.sequence.length - 1, Math.round((pt.x - STAFF_START_X) / STAFF_STEP_X)));
-          }
-        }
-
-        const shouldScroll = insertOrAddNoteAtIndex(midi, targetIdx, false);
-        playPianoTone(midi, 0.35);
-        updateReadoutBar(midi);
-        updatePlayheadHighlight();
-        updatePlayButtonAppearance();
-        updateSelectedNoteBanner();
-        saveCompositionToStorage();
-        updateSequenceButtons();
-        renderStaff(shouldScroll);
-      });
-    }
-
-
-
-JavaScript
-    // -------------------------------------------------------------------------
-    // 9C. NON-ADJACENT ("DISJOINT") MULTI-SELECT & BATCH EDITING
-    // -------------------------------------------------------------------------
-    function getSortedSelectedIndices() {
-      return Array.from(state.selectedIndices)
-        .filter((i) => typeof i === 'number' && i >= 0 && i < state.sequence.length)
-        .sort((a, b) => a - b);
-    }
-
-    function selectFirstAndLastNotes() {
-      if (state.mode !== 'sequence' || state.sequence.length < 2) return;
-      if (state.isPlayingSequence) pauseSequencePlayback();
-
-      const firstIdx = 0;
-      const lastIdx = state.sequence.length - 1;
-      state.selectedIndices.clear();
-      state.selectedIndices.add(firstIdx);
-      state.selectedIndices.add(lastIdx);
-      state.selectionAnchor = lastIdx;
-      state.playbackIndex = firstIdx;
-      state.hasExplicitStartNote = true;
-
-      updatePlayheadHighlight();
-      updatePlayButtonAppearance();
-      updateSequenceButtons();
-      updateSelectedNoteBanner();
-      renderStaff(false);
-    }
-
-    function setSelectedNotesPitch(targetMidi) {
-      const indices = getSortedSelectedIndices();
-      if (indices.length === 0 || typeof targetMidi !== 'number') return;
-
-      const clampedMidi = Math.max(START_MIDI, Math.min(END_MIDI, targetMidi));
-      let changed = false;
-
-      indices.forEach((idx) => {
-        if (state.sequence[idx] && state.sequence[idx].midi !== clampedMidi) {
-          state.sequence[idx].midi = clampedMidi;
-          changed = true;
-        }
-      });
-
-      if (changed) {
-        saveCompositionToStorage();
-        updateSequenceButtons();
-        updateSelectedNoteBanner();
-        updateReadoutBar(clampedMidi);
-        playPianoTone(clampedMidi, 0.35);
-        renderStaff(false);
-      }
-    }
-
-    function initNonAdjacentSelectionControls() {
-      const banner = document.getElementById('selectedNoteBanner');
-      const selectAllBtn = document.getElementById('selectAllNotesBtn');
-      const labelEl = document.getElementById('selectedNoteLabel');
-      if (!banner || !selectAllBtn) return;
-
-      // Add "1st & Last" quick-select button
-      if (!document.getElementById('selectFirstLastBtn')) {
-        const firstLastBtn = document.createElement('button');
-        firstLastBtn.id = 'selectFirstLastBtn';
-        firstLastBtn.type = 'button';
-        firstLastBtn.className = 'px-1.5 py-0.5 rounded bg-amber-700 hover:bg-amber-800 text-white font-bold text-[10px]';
-        firstLastBtn.title = 'Select first and last notes (non-adjacent) so you can edit both together';
-        firstLastBtn.textContent = '1st & Last';
-        firstLastBtn.addEventListener('click', selectFirstAndLastNotes);
-        selectAllBtn.insertAdjacentElement('afterend', firstLastBtn);
-      }
-
-      // Add "Set Pitch" button using last played key or active tuner pitch
-      if (!document.getElementById('batchSetPitchBtn')) {
-        const setPitchBtn = document.createElement('button');
-        setPitchBtn.id = 'batchSetPitchBtn';
-        setPitchBtn.type = 'button';
-        setPitchBtn.className = 'px-1.5 py-0.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px]';
-        setPitchBtn.title = 'Set all selected notes to the last played piano/computer key (or mic tuner note)';
-        setPitchBtn.textContent = '= Key';
-        setPitchBtn.addEventListener('click', () => {
-          const pitchToApply = state.lastPlayedMidi ?? state.tunerDetectedMidi;
-          if (pitchToApply !== null && pitchToApply !== undefined) {
-            setSelectedNotesPitch(pitchToApply);
-          }
-        });
-        const octUpBtn = document.getElementById('batchOctUpBtn');
-        if (octUpBtn) {
-          octUpBtn.insertAdjacentElement('afterend', setPitchBtn);
-        }
-      }
-
-      // Enhance banner label so non-adjacent picks show exact note numbers (e.g. "#1, #9 (2 notes)")
-      const origUpdateBanner = updateSelectedNoteBanner;
-      updateSelectedNoteBanner = function () {
-        origUpdateBanner();
-        const sorted = getSortedSelectedIndices();
-        if (sorted.length > 1 && !state.loopSelectionActive && labelEl) {
-          const isContiguous = sorted.every((val, i) => i === 0 || val === sorted[i - 1] + 1);
-          if (!isContiguous) {
-            const shown = sorted.slice(0, 5).map((i) => `#${i + 1}`).join(', ');
-            const suffix = sorted.length > 5 ? `, +${sorted.length - 5} more` : '';
-            labelEl.textContent = `Picked ${shown}${suffix} (${sorted.length} notes)`;
-          }
-        }
-      };
-    }
-
     // -------------------------------------------------------------------------
     // 10. INITIALIZATION
     // -------------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
-      renderGearModal();
+      renderGearPlacements();
       loadCompositionFromStorage();
       drawStaticGrandStaff(960);
       buildPianoKeyboard();
@@ -3679,6 +3485,7 @@ JavaScript
       document.getElementById('clickModeInsertBtn').addEventListener('click', () => setClickActionMode('insert'));
 
       document.getElementById('openGearModalBtn').addEventListener('click', () => toggleGearModal(true));
+      document.getElementById('openAllGearFromStripBtn').addEventListener('click', () => toggleGearModal(true));
       document.getElementById('closeGearModalBtn').addEventListener('click', () => toggleGearModal(false));
       document.getElementById('gearModal').addEventListener('click', (e) => {
         if (e.target.id === 'gearModal') toggleGearModal(false);
