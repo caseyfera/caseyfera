@@ -498,7 +498,7 @@
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
-          <span id="playbackCursorBadge" class="hidden items-center px-2.5 py-0.5 rounded-full text-xs font-mono-code font-bold bg-sky-100 text-sky-900 border border-sky-300">
+          <span id="playbackCursorBadge" class="hidden items-center px-2.5 py-0.5 rounded-full text-xs font-mono-code font-bold bg-amber-100 text-amber-950 border border-amber-400">
             Start: #1
           </span>
           <span id="noteCountBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono-code font-bold bg-amber-100 text-amber-900 border border-amber-300">
@@ -517,7 +517,7 @@
             CONCERT GRAND STAFF
           </span>
           <span id="staffStatusText" class="text-xs sm:text-sm font-medium text-stone-600">
-            Click any note to select start point, or press Play
+            Click any note to set playback start point &amp; press Play
           </span>
         </div>
 
@@ -541,13 +541,13 @@
             id="restartSeqBtn"
             type="button"
             class="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 disabled:opacity-40 disabled:pointer-events-none text-stone-800 border border-stone-300 text-xs font-bold shadow-sm transition"
-            title="Jump playhead back to Note #1"
+            title="Jump start point back to Note #1"
             disabled
           >
             ⏮
           </button>
 
-          <!-- Play / Pause (Resumes from paused note or starts from selected note) -->
+          <!-- Play / Pause (Starts from clicked/selected note or resumes from paused note) -->
           <button
             id="playSeqBtn"
             type="button"
@@ -657,9 +657,16 @@
 
         <!-- Selected Note(s) Batch Context Banner -->
         <div id="selectedNoteBanner" class="hidden flex-wrap items-center gap-1.5 bg-amber-100/95 border border-amber-400 px-2.5 py-1 rounded-lg text-xs text-amber-950 shadow-sm">
-          <span id="selectedNoteLabel" class="font-bold">1 Note Selected</span>
-          <span class="text-amber-800/80 hidden xl:inline text-[11px]">• Space plays from here</span>
-          <div class="inline-flex items-center gap-1 ml-1">
+          <span id="selectedNoteLabel" class="font-bold">Start Note #1</span>
+          <button
+            id="playFromSelectedBtn"
+            type="button"
+            class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px]"
+            title="Start playback from this note right away"
+          >
+            ▶ From Here
+          </button>
+          <div class="inline-flex items-center gap-1 ml-0.5">
             <button
               id="batchOctDownBtn"
               type="button"
@@ -815,7 +822,7 @@
   <!-- Subtle Footer with Affiliate Disclosure -->
   <footer class="text-center text-xs text-zinc-500 py-3 px-4 border-t border-zinc-900 flex flex-col gap-1">
     <div>
-      Click any note on the staff to set your playback starting point • Press <strong class="text-zinc-400">Space</strong> to Play / Pause &amp; Resume.
+      Click any note on the staff to set your playback start point &amp; preview it • Press <strong class="text-zinc-400">Space</strong> to Play / Pause &amp; Resume.
     </div>
     <div id="footerAffiliateNotice" class="text-[11px] text-zinc-500">
       As an Amazon Associate I earn from qualifying purchases.
@@ -1005,6 +1012,7 @@
       selectedIndices: new Set(),
       selectionAnchor: null,
       playbackIndex: 0,
+      hasExplicitStartNote: false,
       isLooping: false,
       showLabels: true,
       keyboardBaseOctave: 4,
@@ -1174,14 +1182,16 @@
     function clampPlaybackIndex() {
       if (state.sequence.length === 0) {
         state.playbackIndex = 0;
+        state.hasExplicitStartNote = false;
       } else if (state.playbackIndex < 0 || state.playbackIndex >= state.sequence.length) {
         state.playbackIndex = 0;
+        state.hasExplicitStartNote = false;
       }
     }
 
     function updatePlayheadHighlight() {
       state.sequence.forEach((n, i) => {
-        n.highlight = state.sequence.length > 0 && i === state.playbackIndex && (state.isPlayingSequence || state.playbackIndex > 0);
+        n.highlight = state.sequence.length > 0 && i === state.playbackIndex && (state.isPlayingSequence || state.hasExplicitStartNote);
       });
     }
 
@@ -1190,7 +1200,7 @@
       clampPlaybackIndex();
 
       document.getElementById('playSeqBtn').disabled = !hasNotes;
-      document.getElementById('restartSeqBtn').disabled = !hasNotes || (state.playbackIndex === 0 && !state.isPlayingSequence);
+      document.getElementById('restartSeqBtn').disabled = !hasNotes || (!state.hasExplicitStartNote && !state.isPlayingSequence);
       document.getElementById('copySeqBtn').disabled = !hasNotes;
       document.getElementById('undoSeqBtn').disabled = !hasNotes || state.isPlayingSequence;
       document.getElementById('clearSeqBtn').disabled = !hasNotes || state.isPlayingSequence;
@@ -1200,16 +1210,23 @@
       if (hasNotes && state.mode === 'sequence') {
         cursorBadge.classList.remove('hidden');
         cursorBadge.classList.add('inline-flex');
-        cursorBadge.textContent = state.isPlayingSequence
-          ? `Playing #${state.playbackIndex + 1}`
-          : (state.playbackIndex > 0 ? `Paused @ #${state.playbackIndex + 1}` : 'Start: #1');
+        if (state.isPlayingSequence) {
+          cursorBadge.textContent = `Playing #${state.playbackIndex + 1}`;
+        } else if (state.hasExplicitStartNote) {
+          cursorBadge.textContent = `Start: #${state.playbackIndex + 1}`;
+        } else {
+          cursorBadge.textContent = 'Start: #1';
+        }
       } else {
         cursorBadge.classList.add('hidden');
         cursorBadge.classList.remove('inline-flex');
       }
 
       const concertStr = hasNotes
-        ? state.sequence.map((n) => `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`).join(' ')
+        ? state.sequence.map((n, i) => {
+            const tag = `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`;
+            return (i === state.playbackIndex && state.hasExplicitStartNote && !state.isPlayingSequence) ? `[▶${tag}]` : tag;
+          }).join(' ')
         : '—';
       const trumpetStr = hasNotes
         ? state.sequence.map((n) => `${midiToInfo(n.midi).trumpetLabel}[${midiToInfo(n.midi).valves}]`).join(' ')
@@ -1233,6 +1250,9 @@
       }
       state.selectionAnchor = 0;
       state.playbackIndex = 0;
+      state.hasExplicitStartNote = true;
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
       updateSequenceButtons();
       updateSelectedNoteBanner();
       renderStaff(false);
@@ -1271,6 +1291,7 @@
       clearNoteSelection();
       clampPlaybackIndex();
       updatePlayheadHighlight();
+      updatePlayButtonAppearance();
       saveCompositionToStorage();
       updateSequenceButtons();
       renderStaff(false);
@@ -1292,10 +1313,10 @@
           const noteObj = state.sequence[singleIdx];
           const info = midiToInfo(noteObj.midi);
           const name = state.notationTab === 'trumpet' ? info.trumpetLabel : info.label;
-          label.textContent = `Selected #${singleIdx + 1} (${name})`;
+          label.textContent = `Start #${singleIdx + 1} (${name})`;
         } else {
           const sorted = Array.from(state.selectedIndices).sort((a, b) => a - b);
-          label.textContent = `${count} Notes Selected (#${sorted[0] + 1}–#${sorted[sorted.length - 1] + 1})`;
+          label.textContent = `Start #${sorted[0] + 1} (${count} Selected)`;
         }
         banner.classList.remove('hidden');
         banner.classList.add('flex');
@@ -1443,22 +1464,23 @@
       staticLayer.appendChild(bassGlyph);
     }
 
-    function drawSingleEngravedNote(layer, { x, y, isSharp, durObj, color, isSelected, isActive, ledgerYs, subTop, subBottom, noteIndex }) {
+    function drawSingleEngravedNote(layer, { x, y, isSharp, durObj, color, isSelected, isActive, isStartMarker, ledgerYs, subTop, subBottom, noteIndex }) {
       const g = createSvgEl('g', { class: 'staff-note-group' });
 
-      if (isSelected || isActive) {
+      if (isSelected || isActive || isStartMarker) {
         g.appendChild(createSvgEl('rect', {
           x: x - 18, y: 18, width: 36, height: 235, rx: 8,
-          fill: isActive ? 'rgba(245, 158, 11, 0.24)' : 'rgba(2, 132, 199, 0.14)',
-          stroke: isActive ? '#d97706' : '#0284c7',
-          'stroke-width': isActive ? '1.6' : '1.2'
+          fill: isActive ? 'rgba(245, 158, 11, 0.24)' : (isStartMarker ? 'rgba(16, 185, 129, 0.16)' : 'rgba(2, 132, 199, 0.14)'),
+          stroke: isActive ? '#d97706' : (isStartMarker ? '#059669' : '#0284c7'),
+          'stroke-width': isActive || isStartMarker ? '1.8' : '1.2'
         }));
       }
 
-      if (isActive && typeof noteIndex === 'number') {
+      if ((isActive || isStartMarker) && typeof noteIndex === 'number') {
+        const markerColor = isActive ? '#d97706' : '#059669';
         g.appendChild(createSvgEl('polygon', {
           points: `${x - 5},11 ${x + 5},11 ${x},17`,
-          fill: '#d97706'
+          fill: markerColor
         }));
       }
 
@@ -1520,9 +1542,9 @@
         const t2 = createSvgEl('text', {
           x, y: 239, 'text-anchor': 'middle',
           'font-size': '9.5', 'font-weight': '600', 'font-family': 'JetBrains Mono, monospace',
-          fill: '#57534e'
+          fill: isStartMarker ? '#047857' : '#57534e'
         });
-        t2.textContent = subBottom;
+        t2.textContent = isStartMarker && !isActive ? `▶ #${noteIndex + 1}` : subBottom;
         g.appendChild(t2);
       }
 
@@ -1544,6 +1566,7 @@
               state.selectedIndices.add(i);
             }
             state.playbackIndex = start;
+            state.hasExplicitStartNote = true;
           } else if (e.ctrlKey || e.metaKey) {
             if (state.selectedIndices.has(noteIndex)) {
               state.selectedIndices.delete(noteIndex);
@@ -1552,11 +1575,13 @@
             }
             state.selectionAnchor = noteIndex;
             state.playbackIndex = noteIndex;
+            state.hasExplicitStartNote = true;
           } else {
             state.selectedIndices.clear();
             state.selectedIndices.add(noteIndex);
             state.selectionAnchor = noteIndex;
             state.playbackIndex = noteIndex;
+            state.hasExplicitStartNote = true;
           }
 
           updatePlayheadHighlight();
@@ -1685,7 +1710,10 @@
 
         const isSelected = state.mode === 'sequence' && state.selectedIndices.has(idx);
         const isActive = Boolean(item.highlight);
-        const color = isActive ? '#b45309' : (isSelected ? '#0369a1' : (isTrumpetTab ? '#0c4a6e' : '#1c1917'));
+        const isStartMarker = state.mode === 'sequence' && !state.isPlayingSequence && state.hasExplicitStartNote && idx === state.playbackIndex;
+        const color = isActive
+          ? '#b45309'
+          : (isStartMarker ? '#047857' : (isSelected ? '#0369a1' : (isTrumpetTab ? '#0c4a6e' : '#1c1917')));
 
         drawSingleEngravedNote(notesLayer, {
           x,
@@ -1695,6 +1723,7 @@
           color,
           isSelected,
           isActive,
+          isStartMarker,
           ledgerYs: pos.ledgerYs,
           subTop: pos.subTop,
           subBottom: pos.subBottom,
@@ -1800,6 +1829,7 @@
           highlight: false
         });
         state.playbackIndex = 0;
+        state.hasExplicitStartNote = false;
         updatePlayheadHighlight();
         updatePlayButtonAppearance();
         saveCompositionToStorage();
@@ -1960,7 +1990,11 @@
         textEl.textContent = 'Pause';
       } else {
         iconEl.textContent = '▶';
-        textEl.textContent = state.playbackIndex > 0 ? 'Resume' : 'Play';
+        if (state.hasExplicitStartNote && state.playbackIndex > 0) {
+          textEl.textContent = `Play #${state.playbackIndex + 1}`;
+        } else {
+          textEl.textContent = 'Play';
+        }
       }
     }
 
@@ -1982,6 +2016,7 @@
         pauseSequencePlayback();
       }
       state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
       clearNoteSelection();
       updatePlayheadHighlight();
       updatePlayButtonAppearance();
@@ -2012,6 +2047,7 @@
             state.playbackIndex = 0;
           } else {
             state.playbackIndex = 0;
+            state.hasExplicitStartNote = false;
             state.isPlayingSequence = false;
             if (playbackTimer) {
               clearTimeout(playbackTimer);
@@ -2049,6 +2085,7 @@
         }
 
         state.playbackIndex = currentIdx + 1;
+        state.hasExplicitStartNote = state.playbackIndex < state.sequence.length;
         playbackTimer = setTimeout(stepPlayback, noteSeconds * 1000);
       };
 
@@ -2061,6 +2098,7 @@
       }
       state.sequence = [];
       state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
       clearNoteSelection();
       saveCompositionToStorage();
       updatePlayButtonAppearance();
@@ -2099,7 +2137,7 @@
       if (newMode === 'sequence') {
         seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
         liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
-        statusText.textContent = 'Click any note to select start point, or press Play';
+        statusText.textContent = 'Click any note to set playback start point & press Play';
       } else {
         liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
         seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
@@ -2126,6 +2164,7 @@
       ];
       state.sequence = riffNotes.map((n) => ({ midi: n.midi, duration: n.duration, highlight: false }));
       state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
       clearNoteSelection();
       saveCompositionToStorage();
       updatePlayButtonAppearance();
@@ -2628,6 +2667,7 @@
         highlight: false
       });
       state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
       updatePlayheadHighlight();
       updatePlayButtonAppearance();
       saveCompositionToStorage();
@@ -2705,6 +2745,11 @@
         });
       });
 
+      document.getElementById('playFromSelectedBtn').addEventListener('click', () => {
+        if (!state.isPlayingSequence && state.sequence.length > 0) {
+          togglePlaySequence();
+        }
+      });
       document.getElementById('batchOctDownBtn').addEventListener('click', () => transposeSelectedNotes(-12));
       document.getElementById('batchSemiDownBtn').addEventListener('click', () => transposeSelectedNotes(-1));
       document.getElementById('batchSemiUpBtn').addEventListener('click', () => transposeSelectedNotes(1));
