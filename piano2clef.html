@@ -3413,6 +3413,136 @@
       }
     }
 
+
+
+
+
+// -------------------------------------------------------------------------
+    // 9B. CLICK DIRECTLY ON STAFF LINES / SPACES TO ADD A NOTE
+    // -------------------------------------------------------------------------
+    const DIATONIC_TO_SEMITONE = [0, 2, 4, 5, 7, 9, 11]; // C, D, E, F, G, A, B
+
+    function diatonicIndexToMidi(diatIndex) {
+      const octave = Math.floor(diatIndex / 7);
+      const stepInOctave = ((diatIndex % 7) + 7) % 7;
+      return (octave + 1) * 12 + DIATONIC_TO_SEMITONE[stepInOctave];
+    }
+
+    function getSvgPointFromPointerEvent(svgEl, clientX, clientY) {
+      const rect = svgEl.getBoundingClientRect();
+      const vb = svgEl.viewBox.baseVal;
+      const scaleX = vb && rect.width ? (vb.width / rect.width) : 1;
+      const scaleY = vb && rect.height ? (vb.height / rect.height) : 1;
+      return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+      };
+    }
+
+    function midiFromStaffY(svgY) {
+      if (state.notationTab === 'trumpet') {
+        const rawDiat = 38 - Math.round((svgY - TRUMPET_TOP_Y) / HALF_STEP_Y);
+        const clampedDiat = Math.max(24, Math.min(43, rawDiat));
+        const writtenMidi = diatonicIndexToMidi(clampedDiat);
+        return Math.max(START_MIDI, Math.min(END_MIDI, writtenMidi - 2));
+      }
+
+      const splitY = (TREBLE_TOP_Y + 4 * LINE_SPACING + BASS_TOP_Y) / 2;
+      if (svgY <= splitY) {
+        const rawDiat = 38 - Math.round((svgY - TREBLE_TOP_Y) / HALF_STEP_Y);
+        const clampedDiat = Math.max(26, Math.min(43, rawDiat));
+        return Math.max(60, Math.min(END_MIDI, diatonicIndexToMidi(clampedDiat)));
+      } else {
+        const rawDiat = 26 - Math.round((svgY - BASS_TOP_Y) / HALF_STEP_Y);
+        const clampedDiat = Math.max(14, Math.min(27, rawDiat));
+        return Math.max(START_MIDI, Math.min(59, diatonicIndexToMidi(clampedDiat)));
+      }
+    }
+
+    function insertOrAddNoteAtIndex(midi, targetIndex, forceInsert = false) {
+      const newNote = {
+        midi,
+        duration: state.selectedDuration,
+        highlight: false
+      };
+
+      if (state.sequence.length === 0 || targetIndex >= state.sequence.length) {
+        state.sequence.push(newNote);
+        const addedIdx = state.sequence.length - 1;
+        state.selectedIndices.clear();
+        state.selectedIndices.add(addedIdx);
+        state.selectionAnchor = addedIdx;
+        state.playbackIndex = addedIdx;
+        state.hasExplicitStartNote = true;
+        return true;
+      }
+
+      const idx = Math.max(0, Math.min(state.sequence.length - 1, targetIndex));
+
+      if (state.clickActionMode === 'overwrite' && !forceInsert) {
+        state.sequence[idx] = newNote;
+        state.selectedIndices.clear();
+        state.selectedIndices.add(idx);
+        state.selectionAnchor = idx;
+        state.playbackIndex = idx;
+        state.hasExplicitStartNote = true;
+        return false;
+      }
+
+      state.sequence.splice(idx, 0, newNote);
+      state.selectedIndices.clear();
+      state.selectedIndices.add(idx);
+      state.selectionAnchor = idx;
+      state.playbackIndex = idx;
+      state.hasExplicitStartNote = true;
+      return false;
+    }
+
+    function initStaffClickToAddNote() {
+      const svg = document.getElementById('grandStaffSvg');
+      let downClientX = 0;
+      let downClientY = 0;
+      let downOnExistingNote = false;
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || state.mode !== 'sequence') return;
+        downClientX = e.clientX;
+        downClientY = e.clientY;
+        downOnExistingNote = Boolean(e.target.closest('.staff-note-group'));
+      }, true);
+
+      svg.addEventListener('pointerup', (e) => {
+        if (e.button !== 0 || state.mode !== 'sequence' || state.isPlayingSequence) return;
+        const movedDist = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+        if (movedDist > 6) return;
+
+        // If the user clicked directly on an existing note head/stem, let the existing
+        // note selection/play handler run unless Key Action is Overwrite and they didn't drag.
+        if (downOnExistingNote && state.clickActionMode !== 'overwrite') return;
+
+        const pt = getSvgPointFromPointerEvent(svg, e.clientX, e.clientY);
+        const midi = midiFromStaffY(pt.y);
+
+        let targetIdx = state.sequence.length;
+        if (state.sequence.length > 0) {
+          const lastNoteX = STAFF_START_X + (state.sequence.length - 1) * STAFF_STEP_X;
+          if (pt.x <= lastNoteX + STAFF_STEP_X * 0.45) {
+            targetIdx = Math.max(0, Math.min(state.sequence.length - 1, Math.round((pt.x - STAFF_START_X) / STAFF_STEP_X)));
+          }
+        }
+
+        const shouldScroll = insertOrAddNoteAtIndex(midi, targetIdx, false);
+        playPianoTone(midi, 0.35);
+        updateReadoutBar(midi);
+        updatePlayheadHighlight();
+        updatePlayButtonAppearance();
+        updateSelectedNoteBanner();
+        saveCompositionToStorage();
+        updateSequenceButtons();
+        renderStaff(shouldScroll);
+      });
+    }
+
     // -------------------------------------------------------------------------
     // 10. INITIALIZATION
     // -------------------------------------------------------------------------
