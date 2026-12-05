@@ -576,7 +576,7 @@
             id="copySeqBtn"
             type="button"
             class="px-2.5 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-semibold shadow-sm transition"
-            title="Copy Concert Pitch and B♭ Trumpet notes to clipboard"
+            title="Copy selected note(s) or full sequence to clipboard and memory"
             disabled
           >
             Copy Notes
@@ -586,7 +586,7 @@
             id="pasteSeqBtn"
             type="button"
             class="px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold shadow-sm transition"
-            title="Paste notes from clipboard onto the staff"
+            title="Paste notes from clipboard or memory onto the staff"
           >
             Paste Notes
           </button>
@@ -1072,6 +1072,7 @@
       selectedDuration: 'quarter',
       selectedIndices: new Set(),
       selectionAnchor: null,
+      copiedNotesBuffer: [],
       loopSelectionActive: false,
       loopStartIndex: null,
       loopEndIndex: null,
@@ -2509,15 +2510,61 @@
       renderStaff(false);
     }
 
+    function formatNotesForClipboard(notesList) {
+      const concertLine = notesList
+        .map((n) => `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`)
+        .join(' ');
+      const trumpetLine = notesList
+        .map((n) => `${midiToInfo(n.midi).trumpetLabel}[${midiToInfo(n.midi).valves}]`)
+        .join(' ');
+      return `Concert Pitch (C): ${concertLine}\nB♭ Trumpet (+2):   ${trumpetLine}`;
+    }
+
+    function updatePasteButtonLabel(overrideText = null) {
+      const btn = document.getElementById('pasteSeqBtn');
+      if (!btn) return;
+      if (overrideText) {
+        btn.textContent = overrideText;
+        return;
+      }
+      const bufLen = state.copiedNotesBuffer.length;
+      btn.textContent = bufLen > 0 ? `Paste Notes (${bufLen})` : 'Paste Notes';
+      btn.title = bufLen > 0
+        ? `In memory: ${bufLen} note(s). Replaces selection if notes are selected, or appends at end.`
+        : 'Paste notes from clipboard or memory onto the staff';
+    }
+
     function copyCompositionNotes() {
       if (state.sequence.length === 0) return;
-      const concertLine = state.sequence.map((n) => `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`).join(' ');
-      const trumpetLine = state.sequence.map((n) => `${midiToInfo(n.midi).trumpetLabel}[${midiToInfo(n.midi).valves}]`).join(' ');
-      const payload = `Concert Pitch (C): ${concertLine}\nB♭ Trumpet (+2):   ${trumpetLine}`;
+
+      let notesToCopy = state.sequence;
+      let scopeLabel = 'All';
+
+      if (state.selectedIndices.size > 0) {
+        const sorted = Array.from(state.selectedIndices)
+          .filter((i) => i >= 0 && i < state.sequence.length)
+          .sort((a, b) => a - b);
+        if (sorted.length > 0) {
+          notesToCopy = sorted.map((i) => ({
+            midi: state.sequence[i].midi,
+            duration: state.sequence[i].duration || 'quarter'
+          }));
+          scopeLabel = sorted.length === 1 ? `#${sorted[0] + 1}` : `#${sorted[0] + 1}–#${sorted[sorted.length - 1] + 1}`;
+        }
+      }
+
+      state.copiedNotesBuffer = notesToCopy.map((n) => ({
+        midi: n.midi,
+        duration: n.duration || 'quarter',
+        highlight: false
+      }));
+      updatePasteButtonLabel();
+
+      const payload = formatNotesForClipboard(notesToCopy);
 
       const finishCopyUi = () => {
         const btn = document.getElementById('copySeqBtn');
-        btn.textContent = 'Copied!';
+        btn.textContent = `Copied (${scopeLabel})`;
         setTimeout(() => { btn.textContent = 'Copy Notes'; }, 1400);
       };
 
@@ -2579,7 +2626,6 @@
       let sourceText = rawText.trim();
       let isExplicitTrumpetLine = false;
 
-      // If both Concert Pitch and B♭ Trumpet lines are pasted together, prefer Concert Pitch line
       const concertMatch = sourceText.match(/Concert Pitch\s*\(C\)\s*:\s*([^\r\n]+)/i);
       const trumpetMatch = sourceText.match(/B[♭b]?\s*Trumpet[^\r\n:]*:\s*([^\r\n]+)/i);
 
@@ -2592,7 +2638,6 @@
         isExplicitTrumpetLine = true;
       }
 
-      // Strip trailing valve brackets like [1-2] or [0] while preserving parenthesized durations like (1/8)
       const cleaned = sourceText.replace(/\[[^\]]*\]/g, ' ');
       const tokens = cleaned.match(/[A-Ga-g][#♯b♭]?-?\d*(?:\([^)]+\))?|\b\d{1,3}\b(?:\([^)]+\))?/g) || [];
 
@@ -2630,25 +2675,43 @@
         pauseSequencePlayback();
       }
       setMode('sequence');
+
+      const range = getSelectedContiguousRange();
+      const shouldScrollToEnd = !range;
+      let insertStartIdx = state.sequence.length;
+
+      if (range && state.sequence.length > 0) {
+        const deleteCount = range.end - range.start + 1;
+        state.sequence.splice(range.start, deleteCount, ...notes);
+        insertStartIdx = range.start;
+      } else {
+        state.sequence.push(...notes);
+      }
+
+      state.copiedNotesBuffer = notes.map((n) => ({ ...n }));
       clearNoteSelection(false);
-      state.sequence.push(...notes);
-      state.playbackIndex = 0;
-      state.hasExplicitStartNote = false;
+
+      for (let i = 0; i < notes.length; i++) {
+        state.selectedIndices.add(insertStartIdx + i);
+      }
+      state.selectionAnchor = insertStartIdx;
+      state.playbackIndex = insertStartIdx;
+      state.hasExplicitStartNote = true;
+
       updatePlayheadHighlight();
       updatePlayButtonAppearance();
       saveCompositionToStorage();
       updateSequenceButtons();
+      updateSelectedNoteBanner();
+      updatePasteButtonLabel();
       updateReadoutBar(notes[notes.length - 1].midi);
-      renderStaff(true);
+      renderStaff(shouldScrollToEnd);
       return notes.length;
     }
 
     function flashPasteButtonFeedback(message) {
-      const btn = document.getElementById('pasteSeqBtn');
-      if (!btn) return;
-      const original = 'Paste Notes';
-      btn.textContent = message;
-      setTimeout(() => { btn.textContent = original; }, 1500);
+      updatePasteButtonLabel(message);
+      setTimeout(() => { updatePasteButtonLabel(); }, 1500);
     }
 
     function togglePasteModal(show, prefillText = '', errorMsg = '') {
@@ -2657,7 +2720,10 @@
       const errEl = document.getElementById('pasteModalError');
 
       if (show) {
-        textarea.value = prefillText;
+        const fallbackPrefill = prefillText || (state.copiedNotesBuffer.length > 0
+          ? formatNotesForClipboard(state.copiedNotesBuffer)
+          : '');
+        textarea.value = fallbackPrefill;
         if (errorMsg) {
           errEl.textContent = errorMsg;
           errEl.classList.remove('hidden');
@@ -2685,16 +2751,20 @@
             flashPasteButtonFeedback(`Pasted #${count}`);
             return;
           }
-          togglePasteModal(true, clipText, 'No recognizable notes found on clipboard. Edit below or paste notes such as A3(1/8) C#4 Bb4.');
-          return;
         } catch (_) {
-          // Clipboard read blocked by browser permissions or non-HTTPS context; open fallback modal
-          togglePasteModal(true, '', 'Clipboard read was blocked by your browser—paste your notes below:');
+          // Fall back to in-memory buffer if clipboard read is blocked
+        }
+      }
+
+      if (state.copiedNotesBuffer.length > 0) {
+        const count = applyPastedNotes(formatNotesForClipboard(state.copiedNotesBuffer));
+        if (count > 0) {
+          flashPasteButtonFeedback(`Pasted #${count}`);
           return;
         }
       }
 
-      togglePasteModal(true, '', '');
+      togglePasteModal(true, '', 'Clipboard is empty or blocked—paste notes below to add them to the staff.');
     }
 
     function setMode(newMode) {
@@ -3283,6 +3353,7 @@
       setSelectedDuration('quarter', false);
       updateLoopButton();
       updatePlayButtonAppearance();
+      updatePasteButtonLabel();
       setMode('sequence');
       renderTunerTargetButtons();
       if (state.sequence.length > 0) {
