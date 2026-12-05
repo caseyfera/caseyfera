@@ -1862,4 +1862,1568 @@
           dragCurrentSvgX = dragStartSvgX;
 
           state.selectedIndices.clear();
-          state.selectedIndices.
+          state.selectedIndices.add(noteIndex);
+          state.selectionAnchor = noteIndex;
+          state.playbackIndex = noteIndex;
+          state.hasExplicitStartNote = true;
+          if (state.loopSelectionActive) {
+            state.loopStartIndex = noteIndex;
+            state.loopEndIndex = noteIndex;
+          }
+
+          updatePlayheadHighlight();
+          updatePlayButtonAppearance();
+          updateSequenceButtons();
+          updateLoopButton();
+
+          const item = state.sequence[noteIndex];
+          if (item) {
+            setSelectedDuration(item.duration, false);
+            updateReadoutBar(item.midi);
+            playPianoTone(item.midi, 0.35);
+          }
+          updateSelectedNoteBanner();
+          renderStaff(false);
+        });
+      }
+
+      layer.appendChild(g);
+    }
+
+    function computeNotePosition(midi, isTrumpetTab) {
+      const info = midiToInfo(midi);
+      if (isTrumpetTab) {
+        let writtenMidi = info.trumpetMidi;
+        let octaveShifted = false;
+        while (writtenMidi < 54) {
+          writtenMidi += 12;
+          octaveShifted = true;
+        }
+        const wPitch = writtenMidi % 12;
+        const wOct = Math.floor(writtenMidi / 12) - 1;
+        const wName = NOTE_NAMES_SHARP[wPitch];
+        const wLetter = wName[0];
+        const wIsSharp = wName.includes('#');
+        const diat = wOct * 7 + DIATONIC_STEP_MAP[wLetter];
+        const y = TRUMPET_TOP_Y + (38 - diat) * HALF_STEP_Y;
+
+        const ledgerYs = [];
+        for (let d = 28; d >= diat; d -= 2) {
+          ledgerYs.push(TRUMPET_TOP_Y + (38 - d) * HALF_STEP_Y);
+        }
+        for (let d = 40; d <= diat; d += 2) {
+          ledgerYs.push(TRUMPET_TOP_Y + (38 - d) * HALF_STEP_Y);
+        }
+
+        return {
+          y,
+          isSharp: wIsSharp,
+          ledgerYs,
+          subTop: `${wName}${wOct}${octaveShifted ? '↑' : ''}`,
+          subBottom: `[${info.valves}]`
+        };
+      }
+
+      const diat = getDiatonicIndex(info);
+      const ledgerYs = [];
+
+      if (midi >= 60) {
+        const y = TREBLE_TOP_Y + (38 - diat) * HALF_STEP_Y;
+        for (let d = 28; d >= diat; d -= 2) {
+          ledgerYs.push(TREBLE_TOP_Y + (38 - d) * HALF_STEP_Y);
+        }
+        for (let d = 40; d <= diat; d += 2) {
+          ledgerYs.push(TREBLE_TOP_Y + (38 - d) * HALF_STEP_Y);
+        }
+        return {
+          y,
+          isSharp: info.isSharp,
+          ledgerYs,
+          subTop: info.label,
+          subBottom: `Trp:${info.trumpetLabel}`
+        };
+      } else {
+        const y = BASS_TOP_Y + (26 - diat) * HALF_STEP_Y;
+        for (let d = 28; d <= diat; d += 2) {
+          ledgerYs.push(BASS_TOP_Y + (26 - d) * HALF_STEP_Y);
+        }
+        for (let d = 16; d >= diat; d -= 2) {
+          ledgerYs.push(BASS_TOP_Y + (26 - d) * HALF_STEP_Y);
+        }
+        return {
+          y,
+          isSharp: info.isSharp,
+          ledgerYs,
+          subTop: info.label,
+          subBottom: `Trp:${info.trumpetLabel}`
+        };
+      }
+    }
+
+    function renderStaff(scrollToEnd = false) {
+      const svg = document.getElementById('grandStaffSvg');
+      const overlayLayer = document.getElementById('staffSelectionOverlayLayer');
+      const notesLayer = document.getElementById('staffNotesLayer');
+      notesLayer.innerHTML = '';
+
+      const isTrumpetTab = state.notationTab === 'trumpet';
+      const items = state.mode === 'live'
+        ? Array.from(state.activeMidis).sort((a, b) => a - b).map((m) => ({ midi: m, duration: state.selectedDuration, highlight: true }))
+        : state.sequence;
+
+      const minWidth = 960;
+      const computedWidth = Math.max(minWidth, STAFF_START_X + items.length * STAFF_STEP_X + 80);
+
+      svg.setAttribute('viewBox', `0 0 ${computedWidth} 270`);
+      svg.style.width = `${computedWidth}px`;
+      drawStaticGrandStaff(computedWidth);
+      drawSelectionAndLoopOverlays(overlayLayer, items.length);
+
+      if (items.length === 0) {
+        const hint = createSvgEl('text', {
+          x: 115, y: 125, 'font-size': '14', 'font-weight': '500', fill: '#78716c'
+        });
+        hint.textContent = state.mode === 'live'
+          ? 'Press any piano key or computer key (A–K) to see live concert & trumpet notes...'
+          : 'Press piano keys, computer keys (A–K), Paste Notes, or capture from Mic Tuner...';
+        notesLayer.appendChild(hint);
+        return;
+      }
+
+      let beatCounter = 0;
+      items.forEach((item, idx) => {
+        const durObj = DURATIONS[item.duration] || DURATIONS.quarter;
+        const x = state.mode === 'live' ? 140 + idx * 38 : STAFF_START_X + idx * STAFF_STEP_X;
+        const pos = computeNotePosition(item.midi, isTrumpetTab);
+
+        const isSelected = state.mode === 'sequence' && state.selectedIndices.has(idx);
+        const isInLoopRange = state.mode === 'sequence'
+          && state.loopSelectionActive
+          && state.loopStartIndex !== null
+          && state.loopEndIndex !== null
+          && idx >= state.loopStartIndex
+          && idx <= state.loopEndIndex;
+        const isActive = Boolean(item.highlight);
+        const isStartMarker = state.mode === 'sequence' && !state.isPlayingSequence && state.hasExplicitStartNote && idx === state.playbackIndex;
+        const color = isActive
+          ? '#b45309'
+          : (isStartMarker ? '#047857' : (isSelected ? '#0369a1' : (isInLoopRange ? '#4338ca' : (isTrumpetTab ? '#0c4a6e' : '#1c1917'))));
+
+        drawSingleEngravedNote(notesLayer, {
+          x,
+          y: pos.y,
+          isSharp: pos.isSharp,
+          durObj,
+          color,
+          isSelected,
+          isActive,
+          isStartMarker,
+          isInLoopRange,
+          ledgerYs: pos.ledgerYs,
+          subTop: pos.subTop,
+          subBottom: pos.subBottom,
+          noteIndex: state.mode === 'sequence' ? idx : null
+        });
+
+        if (state.mode === 'sequence') {
+          beatCounter += durObj.beats;
+          if (beatCounter >= 4 - 1e-6 && idx < items.length - 1) {
+            const barX = x + STAFF_STEP_X * 0.5;
+            const topY = isTrumpetTab ? TRUMPET_TOP_Y : TREBLE_TOP_Y;
+            const botY = isTrumpetTab ? TRUMPET_TOP_Y + 4 * LINE_SPACING : BASS_TOP_Y + 4 * LINE_SPACING;
+            notesLayer.appendChild(createSvgEl('line', {
+              x1: barX, y1: topY, x2: barX, y2: botY,
+              stroke: '#a8a29e', 'stroke-width': '1.4', 'stroke-dasharray': '3,3'
+            }));
+            beatCounter = 0;
+          }
+        }
+      });
+
+      if (scrollToEnd && state.mode === 'sequence') {
+        const scroller = document.getElementById('staffScrollContainer');
+        scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' });
+      }
+    }
+
+    function initStaffAreaSelectionEvents() {
+      const svg = document.getElementById('grandStaffSvg');
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || state.mode !== 'sequence' || state.sequence.length === 0) return;
+        if (state.isPlayingSequence) {
+          pauseSequencePlayback();
+        }
+        const svgX = getSvgXFromPointerEvent(svg, e.clientX);
+        const noteIdx = findNearestNoteIndexForX(svgX, state.sequence.length);
+        if (noteIdx === null) return;
+
+        isDraggingStaffArea = true;
+        dragStartNoteIndex = noteIdx;
+        dragCurrentNoteIndex = noteIdx;
+        dragStartSvgX = svgX;
+        dragCurrentSvgX = svgX;
+
+        state.selectedIndices.clear();
+        state.selectedIndices.add(noteIdx);
+        state.selectionAnchor = noteIdx;
+        state.playbackIndex = noteIdx;
+        state.hasExplicitStartNote = true;
+        if (state.loopSelectionActive) {
+          state.loopStartIndex = noteIdx;
+          state.loopEndIndex = noteIdx;
+        }
+
+        updatePlayheadHighlight();
+        updatePlayButtonAppearance();
+        updateSequenceButtons();
+        updateLoopButton();
+        updateSelectedNoteBanner();
+        renderStaff(false);
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDraggingStaffArea || dragStartNoteIndex === null || state.sequence.length === 0) return;
+        const svgEl = document.getElementById('grandStaffSvg');
+        dragCurrentSvgX = getSvgXFromPointerEvent(svgEl, e.clientX);
+        const nextIdx = findNearestNoteIndexForX(dragCurrentSvgX, state.sequence.length);
+        if (nextIdx === null) return;
+
+        dragCurrentNoteIndex = nextIdx;
+        const start = Math.min(dragStartNoteIndex, dragCurrentNoteIndex);
+        const end = Math.max(dragStartNoteIndex, dragCurrentNoteIndex);
+
+        state.selectedIndices.clear();
+        for (let i = start; i <= end; i++) {
+          state.selectedIndices.add(i);
+        }
+        state.playbackIndex = start;
+        state.hasExplicitStartNote = true;
+        if (state.loopSelectionActive) {
+          state.loopStartIndex = start;
+          state.loopEndIndex = end;
+        }
+
+        updatePlayheadHighlight();
+        updatePlayButtonAppearance();
+        updateSequenceButtons();
+        updateLoopButton();
+        updateSelectedNoteBanner();
+        renderStaff(false);
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!isDraggingStaffArea) return;
+        isDraggingStaffArea = false;
+        dragStartNoteIndex = null;
+        dragCurrentNoteIndex = null;
+        dragStartSvgX = null;
+        dragCurrentSvgX = null;
+        renderStaff(false);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. INTERACTIVE 3-OCTAVE PIANO KEYBOARD & INPUT HANDLERS
+    // -------------------------------------------------------------------------
+    const KEYBOARD_MAP = {
+      'a': 0,  'w': 1,  's': 2,  'e': 3,  'd': 4,
+      'f': 5,  't': 6,  'g': 7,  'y': 8,  'h': 9,
+      'u': 10, 'j': 11, 'k': 12, 'o': 13, 'l': 14
+    };
+    const heldComputerKeyToMidi = new Map();
+
+    function buildPianoKeyboard() {
+      const container = document.getElementById('pianoContainer');
+      container.innerHTML = '';
+
+      const whiteKeys = ALL_KEYS.filter((k) => !k.isSharp);
+      const whiteWidthPct = 100 / whiteKeys.length;
+      let whiteIndex = 0;
+
+      ALL_KEYS.forEach((keyInfo) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.midi = keyInfo.midi;
+        btn.setAttribute('aria-label', `${keyInfo.label} (${keyInfo.freq.toFixed(1)} Hz)`);
+
+        if (!keyInfo.isSharp) {
+          btn.className = 'white-key absolute top-0 bottom-0 flex flex-col justify-end items-center pb-2.5 focus:outline-none';
+          btn.style.left = `${whiteIndex * whiteWidthPct}%`;
+          btn.style.width = `${whiteWidthPct}%`;
+          btn.innerHTML = `
+            <span class="key-label text-[11px] font-bold text-zinc-700 font-mono-code">${keyInfo.label}</span>
+            <span class="key-label text-[9px] text-sky-700 font-mono-code">${keyInfo.trumpetLabel}</span>
+          `;
+          whiteIndex++;
+        } else {
+          const blackWidthPct = whiteWidthPct * 0.62;
+          btn.className = 'black-key absolute top-0 h-[62%] flex flex-col justify-end items-center pb-2 focus:outline-none';
+          btn.style.left = `${whiteIndex * whiteWidthPct - blackWidthPct / 2}%`;
+          btn.style.width = `${blackWidthPct}%`;
+          btn.innerHTML = `
+            <span class="key-label text-[9px] font-bold text-zinc-200 font-mono-code">${keyInfo.noteName}</span>
+          `;
+        }
+
+        container.appendChild(btn);
+      });
+
+      applyLabelVisibility();
+    }
+
+    function applyLabelVisibility() {
+      const dot = document.getElementById('labelDot');
+      dot.className = state.showLabels ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-zinc-600';
+      document.querySelectorAll('.key-label').forEach((el) => {
+        el.style.display = state.showLabels ? '' : 'none';
+      });
+    }
+
+    function pressNote(midi) {
+      if (midi < START_MIDI || midi > END_MIDI) return;
+      if (state.activeMidis.has(midi)) return;
+
+      state.activeMidis.add(midi);
+      state.lastPlayedMidi = midi;
+
+      const keyEl = document.querySelector(`[data-midi="${midi}"]`);
+      if (keyEl) keyEl.classList.add('active');
+
+      playPianoTone(midi);
+      updateReadoutBar(midi);
+
+      if (state.mode === 'sequence' && !state.isPlayingSequence) {
+        clearNoteSelection(false);
+        state.sequence.push({
+          midi,
+          duration: state.selectedDuration,
+          highlight: false
+        });
+        state.playbackIndex = 0;
+        state.hasExplicitStartNote = false;
+        updatePlayheadHighlight();
+        updatePlayButtonAppearance();
+        saveCompositionToStorage();
+        updateSequenceButtons();
+        renderStaff(true);
+      } else {
+        renderStaff(false);
+      }
+    }
+
+    function releaseNote(midi) {
+      if (!state.activeMidis.has(midi)) return;
+      state.activeMidis.delete(midi);
+
+      const keyEl = document.querySelector(`[data-midi="${midi}"]`);
+      if (keyEl) keyEl.classList.remove('active');
+
+      stopPianoTone(midi);
+      if (state.mode === 'live') {
+        renderStaff(false);
+      }
+    }
+
+    function initPianoPointerEvents() {
+      const container = document.getElementById('pianoContainer');
+      let isPointerDown = false;
+      let currentPointerMidi = null;
+
+      container.addEventListener('pointerdown', (e) => {
+        const keyBtn = e.target.closest('[data-midi]');
+        if (!keyBtn) return;
+        e.preventDefault();
+        isPointerDown = true;
+        const midi = parseInt(keyBtn.dataset.midi, 10);
+        currentPointerMidi = midi;
+        pressNote(midi);
+      });
+
+      container.addEventListener('pointermove', (e) => {
+        if (!isPointerDown) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const keyBtn = el ? el.closest('[data-midi]') : null;
+        const midi = keyBtn ? parseInt(keyBtn.dataset.midi, 10) : null;
+        if (midi !== currentPointerMidi) {
+          if (currentPointerMidi !== null) releaseNote(currentPointerMidi);
+          currentPointerMidi = midi;
+          if (midi !== null) pressNote(midi);
+        }
+      });
+
+      const endPointer = () => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+        if (currentPointerMidi !== null) {
+          releaseNote(currentPointerMidi);
+          currentPointerMidi = null;
+        }
+      };
+
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const pasteModal = document.getElementById('pasteModal');
+          if (pasteModal && !pasteModal.classList.contains('hidden')) {
+            e.preventDefault();
+            togglePasteModal(false);
+            return;
+          }
+          const gearModal = document.getElementById('gearModal');
+          if (gearModal && !gearModal.classList.contains('hidden')) {
+            e.preventDefault();
+            toggleGearModal(false);
+            return;
+          }
+        }
+
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          setNotationTab(state.notationTab === 'concert' ? 'trumpet' : 'concert');
+          return;
+        }
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.sequence.length > 0) togglePlaySequence();
+          return;
+        }
+
+        if (e.key.toLowerCase() === 'l' && !e.ctrlKey && !e.metaKey && state.mode === 'sequence' && state.sequence.length > 0) {
+          e.preventDefault();
+          toggleLoopSelection(false);
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && state.mode === 'sequence' && state.sequence.length > 0) {
+          e.preventDefault();
+          selectAllNotes();
+          return;
+        }
+
+        if (state.selectedIndices.size > 0 || state.loopSelectionActive) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            clearNoteSelection(false);
+            renderStaff(false);
+            return;
+          }
+          if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedIndices.size > 0) {
+            e.preventDefault();
+            deleteSelectedNotes();
+            return;
+          }
+          if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && state.selectedIndices.size > 0) {
+            e.preventDefault();
+            const dir = e.key === 'ArrowUp' ? 1 : -1;
+            transposeSelectedNotes(dir * (e.shiftKey ? 12 : 1));
+            return;
+          }
+        }
+
+        if (DURATION_SHORTCUTS[e.key]) {
+          e.preventDefault();
+          setSelectedDuration(DURATION_SHORTCUTS[e.key], true);
+          return;
+        }
+
+        if (e.repeat) return;
+        const keyLower = e.key.toLowerCase();
+        const offset = KEYBOARD_MAP[keyLower];
+        if (offset !== undefined) {
+          const midi = (state.keyboardBaseOctave + 1) * 12 + offset;
+          heldComputerKeyToMidi.set(keyLower, midi);
+          pressNote(midi);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const keyLower = e.key.toLowerCase();
+        if (heldComputerKeyToMidi.has(keyLower)) {
+          const midi = heldComputerKeyToMidi.get(keyLower);
+          heldComputerKeyToMidi.delete(keyLower);
+          releaseNote(midi);
+        }
+      });
+    }
+
+    function shiftKeyboardOctave(delta) {
+      state.keyboardBaseOctave = Math.min(5, Math.max(3, state.keyboardBaseOctave + delta));
+      document.getElementById('octLabel').textContent = `C${state.keyboardBaseOctave}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. COMPOSITION PLAYBACK (PAUSE/RESUME + AREA LOOPING), CLEAR, COPY & PASTE
+    // -------------------------------------------------------------------------
+    let playbackTimer = null;
+
+    function updatePlayButtonAppearance() {
+      const iconEl = document.getElementById('playBtnIcon');
+      const textEl = document.getElementById('playBtnText');
+      if (state.isPlayingSequence) {
+        iconEl.textContent = '⏸';
+        textEl.textContent = 'Pause';
+      } else {
+        iconEl.textContent = '▶';
+        if (state.loopSelectionActive && state.loopStartIndex !== null && state.loopEndIndex !== null) {
+          textEl.textContent = `Loop #${state.loopStartIndex + 1}–#${state.loopEndIndex + 1}`;
+        } else if (state.hasExplicitStartNote && state.playbackIndex > 0) {
+          textEl.textContent = `Play #${state.playbackIndex + 1}`;
+        } else {
+          textEl.textContent = 'Play';
+        }
+      }
+    }
+
+    function pauseSequencePlayback() {
+      state.isPlayingSequence = false;
+      if (playbackTimer) {
+        clearTimeout(playbackTimer);
+        playbackTimer = null;
+      }
+      clampPlaybackIndex();
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      renderStaff(false);
+    }
+
+    function resetPlaybackToStart() {
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+      }
+      state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
+      clearNoteSelection(false);
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      renderStaff(false);
+      const scroller = document.getElementById('staffScrollContainer');
+      if (scroller) scroller.scrollTo({ left: 0, behavior: 'smooth' });
+    }
+
+    function togglePlaySequence() {
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+        return;
+      }
+      if (state.sequence.length === 0) return;
+
+      setMode('sequence');
+      clampPlaybackIndex();
+
+      const loopBounds = getEffectiveLoopBounds();
+      if (loopBounds && loopBounds.isSelectionLoop) {
+        if (state.playbackIndex < loopBounds.start || state.playbackIndex > loopBounds.end) {
+          state.playbackIndex = loopBounds.start;
+        }
+        state.hasExplicitStartNote = true;
+      }
+
+      state.isPlayingSequence = true;
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+
+      const stepPlayback = () => {
+        if (!state.isPlayingSequence) return;
+
+        const activeLoop = getEffectiveLoopBounds();
+        if (activeLoop && activeLoop.isSelectionLoop) {
+          if (state.playbackIndex > activeLoop.end || state.playbackIndex < activeLoop.start) {
+            state.playbackIndex = activeLoop.start;
+          }
+        } else if (state.playbackIndex >= state.sequence.length) {
+          if (state.isLooping) {
+            state.playbackIndex = 0;
+          } else {
+            state.playbackIndex = 0;
+            state.hasExplicitStartNote = false;
+            state.isPlayingSequence = false;
+            if (playbackTimer) {
+              clearTimeout(playbackTimer);
+              playbackTimer = null;
+            }
+            state.sequence.forEach((n) => { n.highlight = false; });
+            updatePlayButtonAppearance();
+            updateSequenceButtons();
+            renderStaff(false);
+            return;
+          }
+        }
+
+        const currentIdx = state.playbackIndex;
+        state.sequence.forEach((n, i) => { n.highlight = i === currentIdx; });
+
+        const noteObj = state.sequence[currentIdx];
+        const durObj = DURATIONS[noteObj.duration] || DURATIONS.quarter;
+        const beatSeconds = 60 / state.tempoBpm;
+        const noteSeconds = durObj.beats * beatSeconds;
+
+        playPianoTone(noteObj.midi, Math.max(0.12, noteSeconds * 0.88));
+        updateReadoutBar(noteObj.midi);
+        updateSequenceButtons();
+        renderStaff(false);
+
+        const scroller = document.getElementById('staffScrollContainer');
+        if (scroller) {
+          const noteX = STAFF_START_X + currentIdx * STAFF_STEP_X;
+          const viewLeft = scroller.scrollLeft;
+          const viewRight = viewLeft + scroller.clientWidth;
+          if (noteX < viewLeft + 80 || noteX > viewRight - 100) {
+            scroller.scrollTo({ left: Math.max(0, noteX - 180), behavior: 'smooth' });
+          }
+        }
+
+        const nextIdx = currentIdx + 1;
+        if (activeLoop && activeLoop.isSelectionLoop) {
+          state.playbackIndex = nextIdx > activeLoop.end ? activeLoop.start : nextIdx;
+          state.hasExplicitStartNote = true;
+        } else {
+          state.playbackIndex = nextIdx;
+          state.hasExplicitStartNote = state.playbackIndex < state.sequence.length;
+        }
+
+        playbackTimer = setTimeout(stepPlayback, noteSeconds * 1000);
+      };
+
+      stepPlayback();
+    }
+
+    function clearComposition() {
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+      }
+      state.sequence = [];
+      state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
+      clearNoteSelection(false);
+      saveCompositionToStorage();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      renderStaff(false);
+    }
+
+    function copyCompositionNotes() {
+      if (state.sequence.length === 0) return;
+      const concertLine = state.sequence.map((n) => `${midiToInfo(n.midi).label}(${DURATIONS[n.duration].shortLabel})`).join(' ');
+      const trumpetLine = state.sequence.map((n) => `${midiToInfo(n.midi).trumpetLabel}[${midiToInfo(n.midi).valves}]`).join(' ');
+      const payload = `Concert Pitch (C): ${concertLine}\nB♭ Trumpet (+2):   ${trumpetLine}`;
+
+      const finishCopyUi = () => {
+        const btn = document.getElementById('copySeqBtn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Notes'; }, 1400);
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(payload).then(finishCopyUi).catch(() => {
+          const textarea = document.createElement('textarea');
+          textarea.value = payload;
+          document.body.appendChild(textarea);
+          textarea.select();
+          try { document.execCommand('copy'); finishCopyUi(); } catch (_) {}
+          document.body.removeChild(textarea);
+        });
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = payload;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try { document.execCommand('copy'); finishCopyUi(); } catch (_) {}
+        document.body.removeChild(textarea);
+      }
+    }
+
+    function parsePitchToMidi(pitchStr) {
+      const clean = pitchStr.trim();
+      if (!clean) return null;
+
+      if (/^\d{1,3}$/.test(clean)) {
+        const num = parseInt(clean, 10);
+        if (num >= 0 && num <= 127) return num;
+      }
+
+      const match = clean.match(/^([A-Ga-g])([#♯b♭]?)(-?\d)?$/);
+      if (!match) return null;
+
+      const pcMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const accMap = { '#': 1, '♯': 1, 'b': -1, '♭': -1, '': 0 };
+      const pc = pcMap[match[1].toUpperCase()] + accMap[match[2] || ''];
+      const oct = match[3] !== undefined ? parseInt(match[3], 10) : state.keyboardBaseOctave;
+      const wrappedPc = ((pc % 12) + 12) % 12;
+      return (oct + 1) * 12 + wrappedPc;
+    }
+
+    function parseDurationToken(durToken) {
+      if (!durToken) return state.selectedDuration;
+      const d = durToken.trim().toLowerCase();
+      if (SHORT_LABEL_TO_DURATION[d]) return SHORT_LABEL_TO_DURATION[d];
+      if (DURATIONS[d]) return d;
+      if (d === 'whole' || d === 'w') return 'whole';
+      if (d === 'half' || d === 'h') return 'half';
+      if (d === 'quarter' || d === 'q') return 'quarter';
+      if (d === 'eighth' || d === 'e') return 'eighth';
+      if (d === 'sixteenth' || d === 's' || d === '16th') return 'sixteenth';
+      return state.selectedDuration;
+    }
+
+    function parsePastedNotesText(rawText) {
+      if (!rawText || !rawText.trim()) return [];
+
+      let sourceText = rawText.trim();
+      let isExplicitTrumpetLine = false;
+
+      // If both Concert Pitch and B♭ Trumpet lines are pasted together, prefer Concert Pitch line
+      const concertMatch = sourceText.match(/Concert Pitch\s*\(C\)\s*:\s*([^\r\n]+)/i);
+      const trumpetMatch = sourceText.match(/B[♭b]?\s*Trumpet[^\r\n:]*:\s*([^\r\n]+)/i);
+
+      if (concertMatch) {
+        sourceText = concertMatch[1];
+      } else if (trumpetMatch) {
+        sourceText = trumpetMatch[1];
+        isExplicitTrumpetLine = true;
+      } else if (state.notationTab === 'trumpet') {
+        isExplicitTrumpetLine = true;
+      }
+
+      // Strip trailing valve brackets like [1-2] or [0] while preserving parenthesized durations like (1/8)
+      const cleaned = sourceText.replace(/\[[^\]]*\]/g, ' ');
+      const tokens = cleaned.match(/[A-Ga-g][#♯b♭]?-?\d*(?:\([^)]+\))?|\b\d{1,3}\b(?:\([^)]+\))?/g) || [];
+
+      const parsed = [];
+      tokens.forEach((tok) => {
+        const parenMatch = tok.match(/^(.+?)\(([^)]+)\)$/);
+        const rawPitch = parenMatch ? parenMatch[1] : tok;
+        const rawDur = parenMatch ? parenMatch[2] : null;
+
+        let midi = parsePitchToMidi(rawPitch);
+        if (midi === null) return;
+
+        if (isExplicitTrumpetLine) {
+          midi -= 2;
+        }
+
+        while (midi < START_MIDI) midi += 12;
+        while (midi > END_MIDI) midi -= 12;
+
+        parsed.push({
+          midi,
+          duration: parseDurationToken(rawDur),
+          highlight: false
+        });
+      });
+
+      return parsed;
+    }
+
+    function applyPastedNotes(rawText) {
+      const notes = parsePastedNotesText(rawText);
+      if (notes.length === 0) return 0;
+
+      if (state.isPlayingSequence) {
+        pauseSequencePlayback();
+      }
+      setMode('sequence');
+      clearNoteSelection(false);
+      state.sequence.push(...notes);
+      state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      saveCompositionToStorage();
+      updateSequenceButtons();
+      updateReadoutBar(notes[notes.length - 1].midi);
+      renderStaff(true);
+      return notes.length;
+    }
+
+    function flashPasteButtonFeedback(message) {
+      const btn = document.getElementById('pasteSeqBtn');
+      if (!btn) return;
+      const original = 'Paste Notes';
+      btn.textContent = message;
+      setTimeout(() => { btn.textContent = original; }, 1500);
+    }
+
+    function togglePasteModal(show, prefillText = '', errorMsg = '') {
+      const modal = document.getElementById('pasteModal');
+      const textarea = document.getElementById('pasteNotesTextarea');
+      const errEl = document.getElementById('pasteModalError');
+
+      if (show) {
+        textarea.value = prefillText;
+        if (errorMsg) {
+          errEl.textContent = errorMsg;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => textarea.focus(), 30);
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function pasteCompositionNotes() {
+      if (state.isPlayingSequence) return;
+
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          const clipText = await navigator.clipboard.readText();
+          const count = applyPastedNotes(clipText);
+          if (count > 0) {
+            flashPasteButtonFeedback(`Pasted #${count}`);
+            return;
+          }
+          togglePasteModal(true, clipText, 'No recognizable notes found on clipboard. Edit below or paste notes such as A3(1/8) C#4 Bb4.');
+          return;
+        } catch (_) {
+          // Clipboard read blocked by browser permissions or non-HTTPS context; open fallback modal
+          togglePasteModal(true, '', 'Clipboard read was blocked by your browser—paste your notes below:');
+          return;
+        }
+      }
+
+      togglePasteModal(true, '', '');
+    }
+
+    function setMode(newMode) {
+      if (newMode !== 'sequence' && newMode !== 'live') return;
+      if (state.isPlayingSequence) pauseSequencePlayback();
+      state.mode = newMode;
+
+      const seqBtn = document.getElementById('modeSeqBtn');
+      const liveBtn = document.getElementById('modeLiveBtn');
+      const statusText = document.getElementById('staffStatusText');
+
+      if (newMode === 'sequence') {
+        seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
+        liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
+        statusText.textContent = 'Drag across staff or Shift+Click to select an area & loop it';
+      } else {
+        liveBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-zinc-950 shadow-sm';
+        seqBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-zinc-400 hover:text-zinc-100';
+        statusText.textContent = 'Live monitor — displays held keys & chords in real time';
+      }
+
+      updateSequenceButtons();
+      renderStaff(false);
+    }
+
+    function loadConcertRiffPreset() {
+      if (state.isPlayingSequence) pauseSequencePlayback();
+      setMode('sequence');
+      const riffNotes = [
+        { midi: 57, duration: 'eighth' },
+        { midi: 59, duration: 'eighth' },
+        { midi: 61, duration: 'eighth' },
+        { midi: 62, duration: 'eighth' },
+        { midi: 64, duration: 'quarter' },
+        { midi: 62, duration: 'eighth' },
+        { midi: 61, duration: 'eighth' },
+        { midi: 57, duration: 'quarter' },
+        { midi: 59, duration: 'half' }
+      ];
+      state.sequence = riffNotes.map((n) => ({ midi: n.midi, duration: n.duration, highlight: false }));
+      state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
+      clearNoteSelection(false);
+      saveCompositionToStorage();
+      updatePlayButtonAppearance();
+      updateSequenceButtons();
+      updateReadoutBar(riffNotes[0].midi);
+      renderStaff(true);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. NOTATION TAB SWITCHING
+    // -------------------------------------------------------------------------
+    function setNotationTab(tabName) {
+      if (tabName !== 'concert' && tabName !== 'trumpet') return;
+      state.notationTab = tabName;
+
+      const concertBtn = document.getElementById('tabConcertBtn');
+      const trumpetBtn = document.getElementById('tabTrumpetBtn');
+      const clefPill = document.getElementById('staffClefPill');
+
+      if (tabName === 'concert') {
+        concertBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-stone-900 text-amber-300 shadow-sm flex items-center gap-1.5';
+        concertBtn.setAttribute('aria-selected', 'true');
+        trumpetBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-700 hover:text-stone-950 flex items-center gap-1.5';
+        trumpetBtn.setAttribute('aria-selected', 'false');
+        clefPill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-800 text-amber-300';
+        clefPill.textContent = 'CONCERT GRAND STAFF';
+        setTunerInstrument('guitar');
+      } else {
+        trumpetBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-sky-900 text-sky-100 shadow-sm flex items-center gap-1.5';
+        trumpetBtn.setAttribute('aria-selected', 'true');
+        concertBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-700 hover:text-stone-950 flex items-center gap-1.5';
+        concertBtn.setAttribute('aria-selected', 'false');
+        clefPill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-900 text-sky-200';
+        clefPill.textContent = 'B♭ TRUMPET STAFF (+2)';
+        setTunerInstrument('trumpet');
+      }
+
+      renderStaff(false);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. REAL-TIME MICROPHONE CHROMATIC TUNER (SUSTAIN-LOCKED AUTOCORRELATION)
+    // -------------------------------------------------------------------------
+    let micStream = null;
+    let micSourceNode = null;
+    let micAnalyser = null;
+    let micTimeDomainBuffer = null;
+    let tunerRafId = null;
+    let smoothedCents = 0;
+    let lastValidPitchTime = 0;
+    let lastSustainedFreq = null;
+    let candidateMidi = null;
+    let candidateStartTime = 0;
+    let committedHoldMidi = null;
+    const AUTO_HOLD_MS = 180;
+
+    function playReferenceTone(freq) {
+      try {
+        ensureAudioContext();
+        const now = audioCtx.currentTime;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.24, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+
+        const osc1 = audioCtx.createOscillator();
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, now);
+
+        const osc2 = audioCtx.createOscillator();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        const osc2Gain = audioCtx.createGain();
+        osc2Gain.gain.setValueAtTime(0.18, now);
+
+        osc1.connect(gain);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.45);
+        osc2.stop(now + 1.45);
+      } catch (_) {}
+    }
+
+    function renderTunerTargetButtons() {
+      const container = document.getElementById('tunerTargetButtons');
+      const titleEl = document.getElementById('tunerTargetsTitle');
+      const isTrumpet = state.tunerInstrument === 'trumpet';
+
+      titleEl.textContent = isTrumpet
+        ? 'B♭ Trumpet Reference Notes (Click to hear concert reference pitch)'
+        : 'Guitar Standard Tuning E2–E4 (Click string to hear reference pitch)';
+
+      const targets = isTrumpet ? TRUMPET_TUNING_TARGETS : GUITAR_TUNING_TARGETS;
+      container.innerHTML = '';
+
+      targets.forEach((target) => {
+        const isMatched = state.tunerActive && state.tunerDetectedMidi === target.concertMidi;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.concertMidi = target.concertMidi;
+        btn.className = isMatched
+          ? 'px-2 py-1.5 rounded-xl border border-emerald-400 bg-emerald-500/20 text-emerald-200 text-left transition shadow-sm'
+          : 'px-2 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-left transition';
+
+        const freq = 440 * Math.pow(2, (target.playMidi - 69) / 12);
+        btn.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-code font-bold ${isMatched ? 'text-emerald-300' : 'text-zinc-100'}">${target.label}</span>
+            ${target.valves ? `<span class="text-[9px] font-mono-code px-1 rounded bg-sky-900/70 text-sky-300">${target.valves}</span>` : ''}
+          </div>
+          <div class="text-[10px] font-mono-code text-zinc-400 truncate">${target.sub}</div>
+        `;
+
+        btn.addEventListener('click', () => {
+          playReferenceTone(freq);
+        });
+
+        container.appendChild(btn);
+      });
+    }
+
+    function setTunerInstrument(inst) {
+      if (inst !== 'guitar' && inst !== 'trumpet') return;
+      state.tunerInstrument = inst;
+
+      const guitarBtn = document.getElementById('tunerInstGuitarBtn');
+      const trumpetBtn = document.getElementById('tunerInstTrumpetBtn');
+      const primaryLabel = document.getElementById('tunerPrimaryLabel');
+      const valveBox = document.getElementById('tunerTrumpetValveBox');
+
+      if (inst === 'guitar') {
+        guitarBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-amber-500 text-zinc-950 shadow-sm flex items-center gap-1.5';
+        trumpetBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-zinc-400 hover:text-zinc-100 flex items-center gap-1.5';
+        primaryLabel.textContent = 'Concert Pitch (Guitar)';
+        primaryLabel.className = 'text-[11px] uppercase tracking-wider font-semibold text-amber-400';
+        valveBox.classList.add('hidden');
+        valveBox.classList.remove('flex');
+      } else {
+        trumpetBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-sky-500 text-zinc-950 shadow-sm flex items-center gap-1.5';
+        guitarBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-zinc-400 hover:text-zinc-100 flex items-center gap-1.5';
+        primaryLabel.textContent = 'B♭ Trumpet Written (+2)';
+        primaryLabel.className = 'text-[11px] uppercase tracking-wider font-semibold text-sky-400';
+        valveBox.classList.remove('hidden');
+        valveBox.classList.add('flex');
+      }
+
+      renderTunerTargetButtons();
+      if (state.tunerDetectedFreq) {
+        updateTunerDisplay(state.tunerDetectedFreq, false);
+      }
+    }
+
+    function toggleTunerPanel(forceState) {
+      state.tunerOpen = typeof forceState === 'boolean' ? forceState : !state.tunerOpen;
+      const panel = document.getElementById('tunerPanel');
+      if (state.tunerOpen) {
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function detectPitchAutocorrelation(buffer, sampleRate) {
+      const SIZE = buffer.length;
+      let rms = 0;
+      for (let i = 0; i < SIZE; i++) {
+        rms += buffer[i] * buffer[i];
+      }
+      rms = Math.sqrt(rms / SIZE);
+
+      const levelPercent = Math.min(100, Math.round(rms * 450));
+      const levelBar = document.getElementById('tunerInputLevelBar');
+      if (levelBar) levelBar.style.width = `${levelPercent}%`;
+
+      if (rms < 0.005) return null;
+
+      const minLag = Math.max(2, Math.floor(sampleRate / 1350));
+      const maxLag = Math.min(Math.floor(SIZE / 2), Math.floor(sampleRate / 65));
+
+      const diff = new Float32Array(maxLag + 1);
+      for (let tau = minLag; tau <= maxLag; tau++) {
+        let sum = 0;
+        for (let i = 0; i < maxLag; i++) {
+          const delta = buffer[i] - buffer[i + tau];
+          sum += delta * delta;
+        }
+        diff[tau] = sum;
+      }
+
+      const cmndf = new Float32Array(maxLag + 1);
+      cmndf[0] = 1;
+      let runningSum = 0;
+      for (let tau = 1; tau <= maxLag; tau++) {
+        runningSum += diff[tau];
+        cmndf[tau] = runningSum > 0 ? (diff[tau] * tau) / runningSum : 1;
+      }
+
+      const threshold = 0.24;
+      let bestTau = -1;
+      for (let tau = minLag; tau <= maxLag; tau++) {
+        if (cmndf[tau] < threshold) {
+          while (tau + 1 <= maxLag && cmndf[tau + 1] < cmndf[tau]) {
+            tau++;
+          }
+          bestTau = tau;
+          break;
+        }
+      }
+
+      if (bestTau === -1) {
+        let minVal = 1;
+        for (let tau = minLag; tau <= maxLag; tau++) {
+          if (cmndf[tau] < minVal) {
+            minVal = cmndf[tau];
+            bestTau = tau;
+          }
+        }
+        if (minVal > 0.45 || bestTau === -1) return null;
+      }
+
+      let refinedTau = bestTau;
+      if (bestTau > minLag && bestTau < maxLag) {
+        const s0 = cmndf[bestTau - 1];
+        const s1 = cmndf[bestTau];
+        const s2 = cmndf[bestTau + 1];
+        const denom = 2 * (2 * s1 - s2 - s0);
+        if (Math.abs(denom) > 1e-6) {
+          refinedTau = bestTau + (s2 - s0) / denom;
+        }
+      }
+
+      return sampleRate / refinedTau;
+    }
+
+    function updateTunerDisplay(freq, isFreshReading = true) {
+      const noteEl = document.getElementById('tunerDetectedNote');
+      const freqEl = document.getElementById('tunerDetectedFreq');
+      const secEl = document.getElementById('tunerSecondaryInfo');
+      const badgeEl = document.getElementById('tunerStatusBadge');
+      const centsEl = document.getElementById('tunerCentsReadout');
+      const needleGroup = document.getElementById('tunerNeedleGroup');
+      const needleLine = document.getElementById('tunerNeedleLine');
+      const needleTip = document.getElementById('tunerNeedleTip');
+      const captureBtn = document.getElementById('captureMicNoteBtn');
+      const now = performance.now();
+
+      if (!freq) {
+        const elapsedSincePitch = now - lastValidPitchTime;
+
+        if (elapsedSincePitch > 650) {
+          candidateMidi = null;
+          candidateStartTime = 0;
+          committedHoldMidi = null;
+          const lockBar = document.getElementById('autoMicLockBar');
+          if (lockBar) lockBar.style.width = '0%';
+        }
+
+        if (lastSustainedFreq && elapsedSincePitch <= state.tunerHoldMs) {
+          const remainingSec = Math.max(0.1, ((state.tunerHoldMs - elapsedSincePitch) / 1000)).toFixed(1);
+          badgeEl.textContent = `Holding (${remainingSec}s)`;
+          badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-950/70 text-amber-300 border border-amber-500/40';
+          return;
+        }
+
+        lastSustainedFreq = null;
+        state.tunerDetectedMidi = null;
+        state.tunerDetectedFreq = null;
+        noteEl.textContent = '--';
+        noteEl.className = 'text-4xl sm:text-5xl font-bold font-mono-code text-zinc-500 tracking-tight';
+        freqEl.textContent = '-- Hz';
+        secEl.textContent = 'Listening... Play and hold a note on Guitar, Piano, or B♭ Trumpet';
+        badgeEl.textContent = 'Listening';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-950/70 text-emerald-300 border border-emerald-500/40';
+        centsEl.textContent = '0 cents';
+        needleGroup.setAttribute('transform', 'rotate(0 180 115)');
+        needleLine.setAttribute('stroke', '#71717a');
+        needleTip.setAttribute('fill', '#71717a');
+        captureBtn.disabled = true;
+        renderTunerTargetButtons();
+        return;
+      }
+
+      if (isFreshReading) {
+        lastValidPitchTime = now;
+        lastSustainedFreq = freq;
+      }
+
+      const midiFloat = 69 + 12 * Math.log2(freq / 440);
+      const nearestMidi = Math.round(midiFloat);
+      const rawCents = Math.max(-50, Math.min(50, Math.round((midiFloat - nearestMidi) * 100)));
+
+      smoothedCents = smoothedCents * 0.72 + rawCents * 0.28;
+      const displayCents = Math.round(smoothedCents);
+
+      state.tunerDetectedMidi = nearestMidi;
+      state.tunerDetectedFreq = freq;
+      state.tunerCents = displayCents;
+
+      const info = midiToInfo(nearestMidi);
+      const isTrumpet = state.tunerInstrument === 'trumpet';
+
+      if (isTrumpet) {
+        noteEl.textContent = info.trumpetLabel;
+        secEl.textContent = `Concert Pitch: ${info.label} • ${info.valveHint}`;
+      } else {
+        noteEl.textContent = info.label;
+        secEl.textContent = `B♭ Trumpet Written: ${info.trumpetLabel} (Valves: ${info.valves})`;
+      }
+
+      freqEl.textContent = `${freq.toFixed(1)} Hz`;
+
+      const valveTextEl = document.getElementById('tunerValveText');
+      const tv1 = document.getElementById('tunerV1');
+      const tv2 = document.getElementById('tunerV2');
+      const tv3 = document.getElementById('tunerV3');
+      valveTextEl.textContent = `${info.valves} (${info.trumpetLabel})`;
+
+      const vOn = 'w-4 h-4 rounded-full border border-sky-300 bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] transition-all';
+      const vOff = 'w-4 h-4 rounded-full border border-sky-400/40 bg-zinc-900 transition-all';
+      tv1.className = info.valves.includes('1') ? vOn : vOff;
+      tv2.className = info.valves.includes('2') ? vOn : vOff;
+      tv3.className = info.valves.includes('3') ? vOn : vOff;
+
+      const absCents = Math.abs(displayCents);
+      let statusLabel = 'IN TUNE';
+      let colorHex = '#10b981';
+
+      if (absCents <= 6) {
+        statusLabel = '✓ IN TUNE';
+        colorHex = '#10b981';
+        noteEl.className = 'text-4xl sm:text-5xl font-bold font-mono-code text-emerald-400 tracking-tight';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+      } else if (absCents <= 16) {
+        statusLabel = displayCents < 0 ? 'Slightly Flat ♭' : 'Slightly Sharp ♯';
+        colorHex = '#f59e0b';
+        noteEl.className = 'text-4xl sm:text-5xl font-bold font-mono-code text-amber-400 tracking-tight';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/50';
+      } else {
+        statusLabel = displayCents < 0 ? 'Too Flat ♭' : 'Too Sharp ♯';
+        colorHex = '#f43f5e';
+        noteEl.className = 'text-4xl sm:text-5xl font-bold font-mono-code text-rose-400 tracking-tight';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-400/50';
+      }
+
+      badgeEl.textContent = statusLabel;
+      const sign = displayCents > 0 ? '+' : '';
+      centsEl.textContent = `${sign}${displayCents} cents`;
+
+      const angle = (smoothedCents / 50) * 52;
+      needleGroup.setAttribute('transform', `rotate(${angle.toFixed(1)} 180 115)`);
+      needleLine.setAttribute('stroke', colorHex);
+      needleTip.setAttribute('fill', colorHex);
+
+      captureBtn.disabled = false;
+      renderTunerTargetButtons();
+
+      if (state.autoMicRecord && !state.isPlayingSequence && isFreshReading) {
+        const lockBar = document.getElementById('autoMicLockBar');
+        const lockLabel = document.getElementById('autoMicLockLabel');
+
+        if (nearestMidi !== candidateMidi) {
+          candidateMidi = nearestMidi;
+          candidateStartTime = now;
+          if (lockBar) lockBar.style.width = '15%';
+          if (lockLabel) lockLabel.textContent = `Locking ${isTrumpet ? info.trumpetLabel : info.label}...`;
+        } else if (committedHoldMidi !== nearestMidi) {
+          const heldMs = now - candidateStartTime;
+          const pct = Math.min(100, Math.round((heldMs / AUTO_HOLD_MS) * 100));
+          if (lockBar) lockBar.style.width = `${pct}%`;
+          if (heldMs >= AUTO_HOLD_MS) {
+            committedHoldMidi = nearestMidi;
+            if (lockLabel) lockLabel.textContent = `✓ Wrote ${isTrumpet ? info.trumpetLabel : info.label}`;
+            captureMicNoteToStaff(true);
+          }
+        }
+      }
+    }
+
+    function tunerLoop() {
+      if (!state.tunerActive || !micAnalyser || !micTimeDomainBuffer) return;
+      micAnalyser.getFloatTimeDomainData(micTimeDomainBuffer);
+      const freq = detectPitchAutocorrelation(micTimeDomainBuffer, audioCtx.sampleRate);
+      updateTunerDisplay(freq, Boolean(freq));
+      tunerRafId = requestAnimationFrame(tunerLoop);
+    }
+
+    async function toggleMicTuner() {
+      const btn = document.getElementById('tunerMicToggleBtn');
+      const btnText = document.getElementById('tunerMicBtnText');
+      const headerDot = document.getElementById('headerTunerDot');
+      const errorBanner = document.getElementById('tunerErrorBanner');
+
+      if (state.tunerActive) {
+        state.tunerActive = false;
+        if (tunerRafId) cancelAnimationFrame(tunerRafId);
+        if (micSourceNode) {
+          try { micSourceNode.disconnect(); } catch (_) {}
+          micSourceNode = null;
+        }
+        if (micStream) {
+          micStream.getTracks().forEach((t) => t.stop());
+          micStream = null;
+        }
+
+        btn.className = 'px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-900/30 transition flex items-center gap-1.5';
+        btnText.textContent = 'Start Mic Tuner';
+        headerDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        document.getElementById('tunerInputLevelBar').style.width = '0%';
+        lastValidPitchTime = 0;
+        lastSustainedFreq = null;
+        updateTunerDisplay(null, false);
+        document.getElementById('tunerStatusBadge').textContent = 'Idle';
+        document.getElementById('tunerStatusBadge').className = 'px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-zinc-700';
+        document.getElementById('tunerSecondaryInfo').textContent = 'Press "Start Mic Tuner" and play a note';
+        return;
+      }
+
+      errorBanner.classList.add('hidden');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Microphone API is not supported in this browser or context.');
+        }
+
+        ensureAudioContext();
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        micSourceNode = audioCtx.createMediaStreamSource(micStream);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 4096;
+        micTimeDomainBuffer = new Float32Array(micAnalyser.fftSize);
+        micSourceNode.connect(micAnalyser);
+
+        state.tunerActive = true;
+        toggleTunerPanel(true);
+
+        btn.className = 'px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-rose-900/30 transition flex items-center gap-1.5';
+        btnText.textContent = 'Stop Mic';
+        headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+
+        tunerLoop();
+      } catch (err) {
+        const errorText = document.getElementById('tunerErrorText');
+        errorText.textContent = `Could not access microphone: ${err.message || 'Permission denied.'}`;
+        errorBanner.classList.remove('hidden');
+      }
+    }
+
+    function toggleAutoMicRecord() {
+      state.autoMicRecord = !state.autoMicRecord;
+      const btn = document.getElementById('autoMicRecordBtn');
+      const dot = document.getElementById('autoMicRecordDot');
+      const txt = document.getElementById('autoMicRecordText');
+      const progWrap = document.getElementById('autoMicProgressWrap');
+
+      candidateMidi = null;
+      candidateStartTime = 0;
+      committedHoldMidi = null;
+
+      if (state.autoMicRecord) {
+        btn.className = 'flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+        txt.textContent = 'Auto-Write to Staff: ON';
+        progWrap.classList.remove('hidden');
+        progWrap.classList.add('flex');
+        if (!state.tunerActive) {
+          toggleMicTuner();
+        }
+      } else {
+        btn.className = 'flex-1 py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm';
+        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        txt.textContent = 'Auto-Write to Staff: OFF';
+        progWrap.classList.add('hidden');
+        progWrap.classList.remove('flex');
+      }
+    }
+
+    function captureMicNoteToStaff(fromAutoWrite = false) {
+      if (state.tunerDetectedMidi === null) return;
+      let midi = state.tunerDetectedMidi;
+      while (midi < START_MIDI) midi += 12;
+      while (midi > END_MIDI) midi -= 12;
+
+      if (state.mode !== 'sequence') {
+        setMode('sequence');
+      }
+      clearNoteSelection(false);
+      state.sequence.push({
+        midi,
+        duration: state.selectedDuration,
+        highlight: false
+      });
+      state.playbackIndex = 0;
+      state.hasExplicitStartNote = false;
+      updatePlayheadHighlight();
+      updatePlayButtonAppearance();
+      saveCompositionToStorage();
+      updateSequenceButtons();
+      updateReadoutBar(midi);
+      renderStaff(true);
+
+      if (!fromAutoWrite) {
+        const btn = document.getElementById('captureMicNoteBtn');
+        const info = midiToInfo(midi);
+        const display = state.tunerInstrument === 'trumpet' ? info.trumpetLabel : info.label;
+        btn.innerHTML = `<span>✓ Added ${display}</span>`;
+        setTimeout(() => {
+          btn.innerHTML = '<span>➕ Add Note</span>';
+        }, 1000);
+      }
+    }
+
+    function toggleGearModal(show) {
+      const modal = document.getElementById('gearModal');
+      if (show) {
+        renderGearModal();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. INITIALIZATION
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      renderGearModal();
+      loadCompositionFromStorage();
+      drawStaticGrandStaff(960);
+      buildPianoKeyboard();
+      initPianoPointerEvents();
+      initStaffAreaSelectionEvents();
+      setSelectedDuration('quarter', false);
+      updateLoopButton();
+      updatePlayButtonAppearance();
+      setMode('sequence');
+      renderTunerTargetButtons();
+      if (state.sequence.length > 0) {
+        updateReadoutBar(state.sequence[state.sequence.length - 1].midi);
+      }
+
+      document.getElementById('openGearModalBtn').addEventListener('click', () => toggleGearModal(true));
+      document.getElementById('closeGearModalBtn').addEventListener('click', () => toggleGearModal(false));
+      document.getElementById('gearModal').addEventListener('click', (e) => {
+        if (e.target.id === 'gearModal') toggleGearModal(false);
+      });
+
+      document.getElementById('pasteSeqBtn').addEventListener('click', pasteCompositionNotes);
+      document.getElementById('closePasteModalBtn').addEventListener('click', () => togglePasteModal(false));
+      document.getElementById('cancelPasteModalBtn').addEventListener('click', () => togglePasteModal(false));
+      document.getElementById('pasteModal').addEventListener('click', (e) => {
+        if (e.target.id === 'pasteModal') togglePasteModal(false);
+      });
+      document.getElementById('confirmPasteModalBtn').addEventListener('click', () => {
+        const raw = document.getElementById('pasteNotesTextarea').value;
+        const count = applyPastedNotes(raw);
+        if (count > 0) {
+          togglePasteModal(false);
+          flashPasteButtonFeedback(`Pasted #${count}`);
+        } else {
+          const errEl = document.getElementById('pasteModalError');
+          errEl.textContent = 'Could not parse any notes—try formats like A3(1/8), C#4, Bb4, or 60.';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('toggleTunerPanelBtn').addEventListener('click', () => toggleTunerPanel());
+      document.getElementById('collapseTunerBtn').addEventListener('click', () => toggleTunerPanel(false));
+      document.getElementById('tunerMicToggleBtn').addEventListener('click', toggleMicTuner);
+      document.getElementById('tunerInstGuitarBtn').addEventListener('click', () => setTunerInstrument('guitar'));
+      document.getElementById('tunerInstTrumpetBtn').addEventListener('click', () => setTunerInstrument('trumpet'));
+      document.getElementById('captureMicNoteBtn').addEventListener('click', () => captureMicNoteToStaff(false));
+      document.getElementById('autoMicRecordBtn').addEventListener('click', toggleAutoMicRecord);
+      document.getElementById('tunerHoldSelect').addEventListener('change', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!Number.isNaN(val)) {
+          state.tunerHoldMs = val;
+        }
+      });
+      document.getElementById('dismissTunerErrorBtn').addEventListener('click', () => {
+        document.getElementById('tunerErrorBanner').classList.add('hidden');
+      });
+
+      document.querySelectorAll('.duration-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setSelectedDuration(btn.dataset.duration, true);
+        });
+      });
+
+      document.getElementById('loopSelectionBtn').addEventListener('click', () => toggleLoopSelection(false));
+      document.getElementById('playFromSelectedBtn').addEventListener('click', () => {
+        if (!state.isPlayingSequence && state.sequence.length > 0) {
+          togglePlaySequence();
+        }
+      });
+      document.getElementById('batchOctDownBtn').addEventListener('click', () => transposeSelectedNotes(-12));
+      document.getElementById('batchSemiDownBtn').addEventListener('click', () => transposeSelectedNotes(-1));
+      document.getElementById('batchSemiUpBtn').addEventListener('click', () => transposeSelectedNotes(1));
+      document.getElementById('batchOctUpBtn').addEventListener('click', () => transposeSelectedNotes(12));
+      document.getElementById('selectAllNotesBtn').addEventListener('click', selectAllNotes);
+
+      document.getElementById('deselectNoteBtn').addEventListener('click', () => {
+        clearNoteSelection(false);
+        renderStaff(false);
+      });
+
+      document.getElementById('deleteSelectedNoteBtn').addEventListener('click', deleteSelectedNotes);
+
+      document.getElementById('tabConcertBtn').addEventListener('click', () => setNotationTab('concert'));
+      document.getElementById('tabTrumpetBtn').addEventListener('click', () => setNotationTab('trumpet'));
+
+      document.getElementById('modeLiveBtn').addEventListener('click', () => setMode('live'));
+      document.getElementById('modeSeqBtn').addEventListener('click', () => setMode('sequence'));
+
+      document.getElementById('octDownBtn').addEventListener('click', () => shiftKeyboardOctave(-1));
+      document.getElementById('octUpBtn').addEventListener('click', () => shiftKeyboardOctave(1));
+
+      document.getElementById('toggleLabelsBtn').addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        applyLabelVisibility();
+      });
+
+      document.getElementById('tempoInput').addEventListener('change', (e) => {
+        const val = parseInt(e.target.value, 10);
+        if (!Number.isNaN(val)) {
+          state.tempoBpm = Math.min(240, Math.max(40, val));
+          e.target.value = state.tempoBpm;
+        }
+      });
+
+      document.getElementById('loadRiffBtn').addEventListener('click', loadConcertRiffPreset);
+      document.getElementById('restartSeqBtn').addEventListener('click', resetPlaybackToStart);
+      document.getElementById('playSeqBtn').addEventListener('click', togglePlaySequence);
+      document.getElementById('loopSeqBtn').addEventListener('click', () => {
+        if (state.loopSelectionActive) {
+          state.loopSelectionActive = false;
+          state.loopStartIndex = null;
+          state.loopEndIndex = null;
+          state.isLooping = false;
+        } else if (state.selectedIndices.size > 1) {
+          syncLoopRangeFromSelection(true);
+        } else {
+          state.isLooping = !state.isLooping;
+        }
+        updateLoopButton();
+        updatePlayButtonAppearance();
+        updateSequenceButtons();
+        updateSelectedNoteBanner();
+        renderStaff(false);
+      });
+      document.getElementById('copySeqBtn').addEventListener('click', copyCompositionNotes);
+
+      document.getElementById('undoSeqBtn').addEventListener('click', () => {
+        if (state.sequence.length > 0 && !state.isPlayingSequence) {
+          state.sequence.pop();
+          clampPlaybackIndex();
+          updatePlayheadHighlight();
+          updateSelectedNoteBanner();
+          saveCompositionToStorage();
+          updatePlayButtonAppearance();
+          updateSequenceButtons();
+          renderStaff(true);
+        }
+      });
+
+      document.getElementById('clearSeqBtn').addEventListener('click', clearComposition);
+
+      const scrollContainer = document.getElementById('pianoScrollContainer');
+      document.getElementById('scrollToLowBtn').addEventListener('click', () => {
+        scrollContainer.scrollTo({ left: 0, behavior: 'smooth' });
+      });
+      document.getElementById('scrollToMidBtn').addEventListener('click', () => {
+        const midScroll = (scrollContainer.scrollWidth - scrollContainer.clientWidth) * 0.42;
+        scrollContainer.scrollTo({ left: Math.max(0, midScroll), behavior: 'smooth' });
+      });
+    });
+  </script>
+</body>
+</html>
