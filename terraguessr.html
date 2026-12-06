@@ -1,81 +1,1412 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraGuessr — Google Maps Street View Geography Game</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS & JS (Keyless interactive world guessing map & result lines) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* =====================================================================
+       100% SELF-CONTAINED NATIVE CSS (ZERO EXTERNAL TAILWIND CDN DEPENDENCY)
+       Works identically behind strict CSP headers and static hosts.
+    ====================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-deep: #060a13;
+      --bg-panel: #0f172a;
+      --bg-card: #0b1120;
+      --bg-input: #1e293b;
+      --border-subtle: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-hover: #34d399;
+      --cyan: #06b6d4;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --indigo: #6366f1;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    button, select, input {
+      font-family: inherit;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    svg {
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .icon-sm {
+      width: 15px;
+      height: 15px;
+    }
+
+    .icon-md {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+
+    /* =====================================================================
+       1. LOBBY / MAIN MENU SCREEN
+    ====================================================================== */
+    #lobby-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 19, 0.96);
+      backdrop-filter: blur(12px);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .lobby-grid-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.18;
+      background-image: radial-gradient(#10b981 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .lobby-card {
+      position: relative;
+      width: 100%;
+      max-width: 1020px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      margin: auto;
+    }
+
+    .lobby-hero {
+      padding: 26px 32px;
+      background: linear-gradient(135deg, #0f172a 0%, #0f172a 55%, rgba(6, 78, 59, 0.45) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--emerald-hover);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--emerald-hover);
+      animation: pulse-dot 1.8s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    .hero-title {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      line-height: 1.05;
+    }
+
+    .hero-title span {
+      color: var(--emerald-hover);
+    }
+
+    .hero-subtitle {
+      margin-top: 8px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+      max-width: 580px;
+    }
+
+    .hero-status-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(6, 10, 19, 0.85);
+      border: 1px solid var(--border-strong);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      background: var(--emerald-hover);
+      flex-shrink: 0;
+    }
+
+    .status-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .status-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pool-tracker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(6, 10, 19, 0.75);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .pool-tracker strong {
+      color: var(--emerald-hover);
+    }
+
+    .btn-mini {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #1e293b;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .btn-mini:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+
+    .lobby-body {
+      padding: 24px 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .config-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .config-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .config-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .config-grid-3 { grid-template-columns: 1fr; }
+      .hero-status-stack { align-items: flex-start; }
+    }
+
+    @media (max-width: 540px) {
+      .config-grid-4 { grid-template-columns: 1fr; }
+      .lobby-hero, .lobby-body { padding: 20px; }
+    }
+
+    .config-box {
+      background: rgba(6, 10, 19, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+
+    .config-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .ui-select, .ui-input {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .ui-select:focus, .ui-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .option-row-card {
+      background: rgba(6, 10, 19, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .option-row-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .option-row-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .option-row-card .ui-select {
+      width: auto;
+      max-width: 185px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .ui-checkbox {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-start {
+      width: 100%;
+      padding: 16px 24px;
+      border: none;
+      border-radius: 16px;
+      background: var(--emerald);
+      color: #060a13;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.28);
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-start:hover {
+      background: var(--emerald-hover);
+    }
+
+    .btn-start:active {
+      transform: scale(0.99);
+    }
+
+    /* Collapsible Optional API Drawer */
+    .api-drawer-box {
+      background: rgba(6, 10, 19, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .api-drawer-toggle {
+      width: 100%;
+      padding: 13px 16px;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s;
+    }
+
+    .api-drawer-toggle:hover {
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .api-drawer-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .api-drawer-left span.muted {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .tag-pill {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: var(--text-muted);
+    }
+
+    .tag-pill.active {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--emerald-hover);
+    }
+
+    .api-drawer-content {
+      padding: 14px 16px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .api-guide-banner {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      line-height: 1.5;
+    }
+
+    .api-input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .api-input-row .ui-input {
+      flex: 1;
+      min-width: 220px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .btn-emerald-sm {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 12px;
+      background: var(--emerald);
+      color: #060a13;
+      font-size: 12px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+
+    .btn-emerald-sm:hover { background: var(--emerald-hover); }
+
+    .btn-slate-sm {
+      padding: 10px 16px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: #1e293b;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-slate-sm:hover { background: #334155; color: #ffffff; }
+
+    .lobby-footer-tips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding-top: 2px;
+    }
+
+    /* =====================================================================
+       2. API KEY MODAL
+    ====================================================================== */
+    #api-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 19, 0.88);
+      backdrop-filter: blur(8px);
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 500px;
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-icon-close {
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .btn-icon-close:hover {
+      background: #1e293b;
+      color: #ffffff;
+    }
+
+    /* =====================================================================
+       3. ACTIVE GAMEPLAY SCREEN & FULLSCREEN STREET VIEW
+    ====================================================================== */
+    #game-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060a13;
+    }
+
+    #streetview-stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060a13;
+    }
+
+    #gmaps-pano, #embed-pano-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Crops out Google's top-left address card so the city/street name isn't spoiled */
+    .gmaps-embed-crop {
+      position: absolute;
+      top: -82px;
+      left: 0;
+      right: 0;
+      bottom: -44px;
+      width: 100%;
+      height: calc(100% + 126px);
+      border: 0;
+    }
+
+    #nmpz-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: transparent;
+      cursor: default;
+    }
+
+    /* Round Loader Overlay */
+    #round-loader {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 19, 0.92);
+      backdrop-filter: blur(10px);
+    }
+
+    .spinner {
+      width: 46px;
+      height: 46px;
+      border-radius: 9999px;
+      border: 4px solid #334155;
+      border-top-color: var(--emerald-hover);
+      animation: spin 0.85s linear infinite;
+      margin-bottom: 14px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Top HUD Bar */
+    .top-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .hud-btn:hover {
+      background: #1e293b;
+      color: var(--emerald-hover);
+    }
+
+    .hud-btn-amber {
+      background: rgba(120, 53, 15, 0.45);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fcd34d;
+    }
+
+    .hud-btn-amber:hover {
+      background: rgba(146, 64, 14, 0.65);
+      color: #fef3c7;
+    }
+
+    .hud-btn-cyan {
+      color: #67e8f9;
+      border-color: rgba(6, 182, 212, 0.45);
+    }
+
+    .hud-btn-cyan:hover {
+      color: #cffafe;
+      background: rgba(22, 78, 99, 0.55);
+    }
+
+    .hud-compass-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 1150px) {
+      .hud-compass-pill { display: none; }
+    }
+
+    .compass-dial {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      border: 1px solid #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #compass-needle {
+      width: 2px;
+      height: 15px;
+      background: linear-gradient(to bottom, #f43f5e 50%, #cbd5e1 50%);
+      border-radius: 9999px;
+      transition: transform 0.1s linear;
+    }
+
+    .hud-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-cyan {
+      background: rgba(6, 182, 212, 0.16);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: #67e8f9;
+    }
+
+    .badge-indigo {
+      background: rgba(99, 102, 241, 0.18);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      color: #a5b4fc;
+    }
+
+    .badge-emerald {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    .badge-slate {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+    }
+
+    .badge-amber {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+
+    .badge-rose {
+      background: rgba(244, 63, 94, 0.18);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #fda4af;
+    }
+
+    .telemetry-pill {
+      display: flex;
+      align-items: stretch;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .telemetry-cell {
+      padding: 7px 14px;
+      border-left: 1px solid #1e293b;
+    }
+
+    .telemetry-cell:first-child {
+      border-left: none;
+    }
+
+    @media (max-width: 768px) {
+      .telemetry-hide-sm { display: none; }
+    }
+
+    .telemetry-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .telemetry-val {
+      font-size: 13.5px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    /* Floating Bottom-Right Guessing Mini-Map */
+    #mini-map-wrapper {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 20;
+      width: 350px;
+      height: 255px;
+      display: flex;
+      flex-direction: column;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+                  height 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @media (max-width: 640px) {
+      #mini-map-wrapper {
+        width: calc(100vw - 24px);
+        right: 12px;
+        bottom: 12px;
+        height: 225px;
+      }
+    }
+
+    .minimap-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: rgba(6, 10, 19, 0.95);
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .minimap-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cyan-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--cyan);
+    }
+
+    .tile-switcher {
+      display: flex;
+      align-items: center;
+      background: #0f172a;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .tile-btn {
+      padding: 3px 7px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tile-btn.active {
+      background: var(--emerald);
+      color: #060a13;
+    }
+
+    .minimap-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-pin-map {
+      padding: 4px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .btn-pin-map:hover, .btn-pin-map.pinned {
+      background: #1e293b;
+      color: var(--emerald-hover);
+    }
+
+    #btn-mobile-map-toggle {
+      display: none;
+      padding: 3px 8px;
+      border: none;
+      border-radius: 6px;
+      background: #1e293b;
+      color: var(--text-secondary);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 640px) {
+      #btn-mobile-map-toggle { display: inline-block; }
+    }
+
+    #guess-map-body {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #1e293b;
+    }
+
+    #leaflet-guess-map, #gmaps-guess-map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .minimap-footer {
+      padding: 8px;
+      background: rgba(6, 10, 19, 0.96);
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    #btn-submit-guess {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 12px;
+      background: #1e293b;
+      color: #64748b;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: not-allowed;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #btn-submit-guess.ready {
+      background: var(--emerald);
+      color: #060a13;
+      font-weight: 900;
+      cursor: pointer;
+      animation: pulse-emerald 2s infinite;
+    }
+
+    #btn-submit-guess.ready:hover {
+      background: var(--emerald-hover);
+    }
+
+    @keyframes pulse-emerald {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0); }
+    }
+
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* =====================================================================
+       4. ROUND RESULT SCREEN
+    ====================================================================== */
+    #result-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      background: #060a13;
+    }
+
+    .result-map-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      background: #0f172a;
+    }
+
+    #leaflet-result-map, #gmaps-result-map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .result-legend {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 9px 16px;
+      border-radius: 14px;
+      background: rgba(6, 10, 19, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      border: 2px solid #060a13;
+    }
+
+    .result-bottom-panel {
+      background: #0f172a;
+      border-top: 1px solid var(--border-subtle);
+      padding: 22px 28px;
+      box-shadow: 0 -15px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .result-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .result-info {
+      flex: 1;
+      min-width: 260px;
+    }
+
+    .result-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--emerald-hover);
+      margin-bottom: 4px;
+    }
+
+    .result-location-title {
+      font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+      font-weight: 900;
+      color: #ffffff;
+    }
+
+    .result-trivia {
+      margin-top: 6px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      max-width: 620px;
+    }
+
+    .result-score-col {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      width: 260px;
+    }
+
+    @media (max-width: 640px) {
+      .result-score-col { width: 100%; }
+    }
+
+    .score-meter-box {
+      background: #060a13;
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .score-meter-num {
+      font-size: 28px;
+      font-weight: 900;
+      color: var(--emerald-hover);
+    }
+
+    .score-bar-track {
+      width: 100%;
+      height: 9px;
+      background: #1e293b;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    #res-points-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--emerald-hover));
+      border-radius: 9999px;
+      transition: width 0.7s ease-out;
+    }
+
+    .btn-next-round {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 14px;
+      background: var(--emerald);
+      color: #060a13;
+      font-size: 13.5px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-next-round:hover { background: var(--emerald-hover); }
+
+    /* =====================================================================
+       5. FINAL EXPEDITION SUMMARY SCREEN
+    ====================================================================== */
+    #summary-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 19, 0.96);
+      backdrop-filter: blur(12px);
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .summary-card {
+      width: 100%;
+      max-width: 760px;
+      background: #0f172a;
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      margin: auto;
+    }
+
+    .summary-hero {
+      padding: 28px 32px;
+      background: linear-gradient(135deg, #0f172a 0%, #0f172a 55%, rgba(6, 78, 59, 0.5) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: center;
+    }
+
+    .rank-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fbbf24;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .summary-body {
+      padding: 24px 32px 28px;
+    }
+
+    #summary-rounds-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(6, 10, 19, 0.85);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .summary-row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .summary-round-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #1e293b;
+      color: var(--emerald-hover);
+      font-size: 12px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .summary-actions {
+      margin-top: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    /* Toast Notification */
+    #toast-box {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+  </style>
+</head>
+<body>
+
   <!-- =====================================================================
        1. MAIN MENU / LOBBY SCREEN
   ====================================================================== -->
-  <div id="lobby-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-3 sm:p-4 overflow-y-auto">
-    <!-- Decorative subtle grid background -->
-    <div class="pointer-events-none fixed inset-0 opacity-20"
-         style="background-image: radial-gradient(#10b981 1px, transparent 1px); background-size: 32px 32px;"></div>
+  <div id="lobby-screen">
+    <div class="lobby-grid-bg"></div>
 
-    <div class="relative w-full max-w-5xl bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden my-auto">
+    <div class="lobby-card">
       <!-- Top Hero Banner -->
-      <div class="relative px-6 py-6 sm:px-9 sm:py-7 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 border-b border-slate-800">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-2.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              Keyless OSM Road Snapper • Full Street View Movement
+      <div class="lobby-hero">
+        <div>
+          <div class="hero-badge">
+            <span class="pulse-dot"></span>
+            <span>Keyless OSM Road Snapper • Full Street View Movement</span>
+          </div>
+          <h1 class="hero-title">Terra<span>Guessr</span></h1>
+          <p class="hero-subtitle">
+            Snaps live onto millions of real paved roads worldwide via OpenStreetMap Overpass + 155+ verified global panoramas—with full 360° street movement and zero API key needed.
+          </p>
+        </div>
+
+        <div class="hero-status-stack">
+          <div class="status-pill">
+            <span id="api-status-dot" class="status-dot"></span>
+            <div>
+              <div id="api-status-title" class="status-title">Keyless OSM Road Snapper Active</div>
+              <div id="api-status-sub" class="status-sub">Millions of roads + 155+ verified spots</div>
             </div>
-            <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white">
-              Terra<span class="text-emerald-400">Guessr</span>
-            </h1>
-            <p class="mt-1.5 text-slate-400 text-xs sm:text-sm max-w-xl">
-              Snaps live onto millions of real paved roads worldwide via OpenStreetMap Overpass + 155+ verified global panoramas—with full 360° street movement and zero API key needed.
-            </p>
           </div>
 
-          <!-- Engine & Anti-Repeat Status Pill -->
-          <div class="flex flex-col items-start md:items-end gap-2 shrink-0">
-            <div id="api-status-badge" class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-950/80 border border-slate-700/80">
-              <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-              <div class="text-left">
-                <div id="api-status-title" class="text-xs font-bold text-slate-200">Keyless OSM Road Snapper Active</div>
-                <div id="api-status-sub" class="text-[11px] text-slate-400">Millions of roads + 155+ verified spots</div>
-              </div>
-            </div>
-
-            <!-- Cross-session Played Pool Tracker -->
-            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800 text-[11px] text-slate-300">
-              <span>🧭 Unseen Curated Pool: <strong id="pool-remaining-count" class="text-emerald-400 font-mono">155 / 155</strong></span>
-              <button type="button" onclick="resetPlayedHistory()" title="Reset cross-session played locations memory" class="ml-1 px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold transition cursor-pointer">
-                Reset
-              </button>
-            </div>
+          <div class="pool-tracker">
+            <span>🧭 Unseen Curated Pool: <strong id="pool-remaining-count" class="font-mono">155 / 155</strong></span>
+            <button type="button" onclick="resetPlayedHistory()" title="Reset cross-session played locations memory" class="btn-mini">
+              Reset
+            </button>
           </div>
         </div>
       </div>
-<!-- ... existing code ... -->
-        <!-- Randomness & Spawn Source Options Bar -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <!-- Spawn Source Mode -->
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-bold text-slate-200">🛰️ Keyless Spawn Engine</div>
-              <div class="text-[11px] text-slate-400">Live OSM road snapping or verified pool</div>
-            </div>
-            <select id="select-spawn-source" class="bg-slate-900 border border-slate-700 text-emerald-400 text-xs font-bold rounded-xl px-2.5 py-2 focus:outline-none focus:border-emerald-500 max-w-[185px]">
-              <option value="hybrid">OSM Road Snapper + Curated Hybrid</option>
-              <option value="osm_live">Live OSM Road Snapper Only</option>
-              <option value="curated">Verified Curated Pool (155+)</option>
+
+      <!-- Configuration Grid -->
+      <div class="lobby-body">
+        <div class="config-grid-4">
+          <!-- Region Selection -->
+          <div class="config-box">
+            <label for="select-region" class="config-label">Region Pool</label>
+            <select id="select-region" onchange="updatePoolTrackerUI()" class="ui-select">
+              <option value="world">🌍 World (All Continents)</option>
+              <option value="europe">🏰 Europe</option>
+              <option value="americas">🗽 Americas</option>
+              <option value="asia_oceania">⛩️ Asia &amp; Oceania</option>
+              <option value="africa_mideast">🏜️ Africa &amp; Middle East</option>
+              <option value="rural_highways">🛣️ Rural &amp; Scenic Highways</option>
+              <option value="capitals_landmarks">🏛️ Capitals &amp; Landmarks</option>
             </select>
           </div>
 
-          <!-- Randomize Camera Angle & Jitter -->
-          <label class="bg-slate-950/70 border border-slate-800 hover:border-slate-700 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition">
+          <!-- Game Mode -->
+          <div class="config-box">
+            <label for="select-mode" class="config-label">Match Format</label>
+            <select id="select-mode" class="ui-select">
+              <option value="5">🏆 Standard Expedition (5 Rounds)</option>
+              <option value="10">🗺️ Marathon (10 Rounds)</option>
+              <option value="3">⚡ Quick Blitz (3 Rounds)</option>
+              <option value="survival">🔥 Survival Streak (3,500+ Min)</option>
+              <option value="endless">♾️ Endless Explorer</option>
+            </select>
+          </div>
+
+          <!-- Movement & Camera Rules -->
+          <div class="config-box">
+            <label for="select-movement" class="config-label">Movement Rules</label>
+            <select id="select-movement" class="ui-select">
+              <option value="standard">🚶 Standard (Move, Pan, Zoom)</option>
+              <option value="nomove">🧍 No Move (Pan &amp; Zoom Only)</option>
+              <option value="nmpz">📸 NMPZ (Static Snapshot)</option>
+            </select>
+          </div>
+
+          <!-- Round Timer -->
+          <div class="config-box">
+            <label for="select-timer" class="config-label">Round Timer</label>
+            <select id="select-timer" class="ui-select">
+              <option value="0">🕊️ Untimed (Relaxed)</option>
+              <option value="120">⏱️ 2 Minutes per Round</option>
+              <option value="60">🔥 60 Seconds (Competitive)</option>
+              <option value="30">⚡ 30 Seconds (Speedrun)</option>
+              <option value="15">💥 15 Seconds (Bullet)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Randomness & Spawn Source Options Bar -->
+        <div class="config-grid-3">
+          <!-- Spawn Source Mode -->
+          <div class="option-row-card">
             <div>
-              <div class="text-xs font-bold text-slate-200">🔄 Randomize Camera Angle</div>
-              <div class="text-[11px] text-slate-400">Random 360° heading every drop</div>
+              <div class="option-row-title">🛰️ Keyless Spawn Engine</div>
+              <div class="option-row-sub">Live OSM road snapping or verified pool</div>
             </div>
-            <input type="checkbox" id="checkbox-random-heading" checked class="accent-emerald-500 w-4 h-4 rounded shrink-0" />
+            <select id="select-spawn-source" class="ui-select" style="color: #34d399;">
+              <option value="hybrid">OSM + Curated Hybrid</option>
+              <option value="osm_live">Live OSM Road Snapper</option>
+              <option value="curated">Verified Pool (155+)</option>
+            </select>
+          </div>
+
+          <!-- Randomize Camera Angle -->
+          <label class="option-row-card" style="cursor: pointer;">
+            <div>
+              <div class="option-row-title">🔄 Randomize Camera Angle</div>
+              <div class="option-row-sub">Random 360° heading every drop</div>
+            </div>
+            <input type="checkbox" id="checkbox-random-heading" checked class="ui-checkbox" />
           </label>
 
           <!-- In-Game Rerolls Allowance -->
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+          <div class="option-row-card">
             <div>
-              <div class="text-xs font-bold text-slate-200">⏭️ Reroll / Skip Blank View</div>
-              <div class="text-[11px] text-slate-400">Skip unmapped OSM roads anytime</div>
+              <div class="option-row-title">⏭️ Reroll / Skip Blank View</div>
+              <div class="option-row-sub">Skip unmapped OSM roads anytime</div>
             </div>
-            <select id="select-rerolls" class="bg-slate-900 border border-slate-700 text-white text-xs font-bold rounded-xl px-2.5 py-2 focus:outline-none focus:border-emerald-500">
+            <select id="select-rerolls" class="ui-select">
               <option value="99">Unlimited (Recommended)</option>
               <option value="5">5 per Match</option>
               <option value="3">3 per Match</option>
@@ -83,54 +1414,333 @@
             </select>
           </div>
         </div>
-<!-- ... existing code ... -->
-    <!-- B. Top HUD Bar (Score, Round, Timer, Controls) -->
-    <div class="pointer-events-none fixed top-0 inset-x-0 z-20 p-3 sm:p-5 flex items-start justify-between gap-2 sm:gap-3">
-      <!-- Left: Logo, Reset View, Reroll / Skip Blank View -->
-      <div class="pointer-events-auto flex flex-wrap items-center gap-2">
-        <button onclick="returnToLobby()" title="Back to Main Menu" class="px-3.5 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-2 transition cursor-pointer">
-          <span class="font-black text-sm tracking-tight text-white">Terra<span class="text-emerald-400">Guessr</span></span>
+
+        <!-- Primary Action Button: Start Expedition -->
+        <button type="button" onclick="startNewGame()" class="btn-start">
+          <span>START EXPEDITION</span>
+          <svg class="icon-md" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
         </button>
 
-        <button onclick="resetToStartPosition()" title="Reset View to Starting Heading & Coordinates" class="px-3 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-emerald-400 transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- Collapsible Google Maps API Key Card -->
+        <div class="api-drawer-box">
+          <button type="button" onclick="toggleLobbyApiDrawer()" class="api-drawer-toggle">
+            <div class="api-drawer-left">
+              <span>🔑</span>
+              <span>Google Maps API Key <span class="muted">(Optional — Unlocks Native StreetViewPanorama)</span></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="native-gmaps-tag" class="tag-pill">Optional</span>
+              <svg id="lobby-drawer-chevron" class="icon-sm" style="color: #94a3b8; transition: transform 0.2s;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </div>
+          </button>
+
+          <div id="lobby-api-drawer" class="api-drawer-content hidden">
+            <div class="api-guide-banner">
+              <div>
+                <strong style="color: #fff;">3-Step Quick Setup:</strong><br />
+                1. Open <span class="font-mono" style="color: #34d399;">console.cloud.google.com</span> → Enable <strong>Maps JavaScript API</strong><br />
+                2. Go to <strong>Credentials → Create API Key</strong><br />
+                3. Paste your key below to switch to native Google Street View road driving
+              </div>
+              <label id="random-world-toggle-wrap" class="hidden" style="align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #060a13; border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; font-weight: 700; cursor: pointer;">
+                <input type="checkbox" id="checkbox-random-world" checked class="ui-checkbox" />
+                <span>Native Random World Scan</span>
+              </label>
+            </div>
+
+            <div class="api-input-row">
+              <input id="lobby-api-input" type="password" placeholder="Paste Google Maps API Key (AIzaSy...)" class="ui-input" />
+              <button type="button" onclick="saveLobbyApiKey()" class="btn-emerald-sm">Save &amp; Activate</button>
+              <button type="button" id="btn-lobby-clear-key" onclick="clearApiKey()" class="btn-slate-sm hidden">Clear Key</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-footer-tips">
+          <span>🖱️ Drag panorama to look 360° &amp; click road arrows</span>
+          <span>📍 Click bottom-right map to drop pin</span>
+          <span>⏭️ Press <strong>R</strong> to reroll road anytime</span>
+          <span>⌨️ Press <strong>Spacebar</strong> to submit guess</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. GOOGLE MAPS API KEY MODAL (MID-GAME)
+  ====================================================================== -->
+  <div id="api-modal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title"><span>🔑</span><span>Google Maps API Key Setup</span></h2>
+        <button type="button" onclick="closeApiModal()" class="btn-icon-close">✕</button>
+      </div>
+
+      <p style="font-size: 13px; color: #cbd5e1; line-height: 1.55; margin-bottom: 14px;">
+        TerraGuessr runs out-of-the-box in <strong style="color: #34d399;">Keyless OSM Road Snapper Mode</strong> with zero API key. Adding your own Google Maps API key upgrades the game to native <code class="font-mono" style="color: #34d399;">StreetViewPanorama</code>.
+      </p>
+
+      <div class="api-guide-banner" style="margin-bottom: 14px;">
+        <div>
+          <strong style="color: #fff;">3-Step Quick Guide:</strong><br />
+          1. Open <span class="font-mono" style="color: #34d399;">console.cloud.google.com</span> → Enable <strong>Maps JavaScript API</strong>.<br />
+          2. Go to <strong>Credentials → Create API Key</strong>.<br />
+          3. Paste it below (saved locally in your browser's <code class="font-mono">localStorage</code>).
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <label class="config-label">Google Maps JavaScript API Key</label>
+        <input id="input-api-key" type="password" placeholder="AIzaSy..." class="ui-input font-mono" />
+        <p id="api-modal-error" class="hidden" style="font-size: 12px; color: #fb7185;"></p>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+        <button type="button" onclick="clearApiKey()" class="btn-slate-sm">Clear Key (Keyless Mode)</button>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" onclick="closeApiModal()" class="btn-slate-sm">Cancel</button>
+          <button type="button" id="btn-save-api-key" onclick="saveAndLoadGoogleMaps()" class="btn-emerald-sm">Save &amp; Activate</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       3. ACTIVE GAMEPLAY VIEWPORT (FULLSCREEN STREET VIEW + HUD)
+  ====================================================================== -->
+  <div id="game-screen" class="hidden">
+
+    <!-- A. Street View Stage -->
+    <div id="streetview-stage">
+      <!-- Native Google Street View mounts here -->
+      <div id="gmaps-pano" class="hidden"></div>
+
+      <!-- Keyless Embedded Google Street View iframe mounts here -->
+      <div id="embed-pano-wrapper" class="hidden">
+        <iframe id="embed-pano-iframe" class="gmaps-embed-crop" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+
+      <!-- Optional NMPZ Static Shield (Only active in NMPZ mode) -->
+      <div id="nmpz-shield" class="hidden" title="NMPZ Mode: Pan, zoom, and movement are locked"></div>
+    </div>
+
+    <!-- Round Loading Overlay -->
+    <div id="round-loader" class="hidden">
+      <div class="spinner"></div>
+      <div id="loader-text" style="font-size: 14px; font-weight: 700; color: #e2e8f0;">Snapping to paved road coordinates...</div>
+    </div>
+
+    <!-- B. Top HUD Bar -->
+    <div class="top-hud">
+      <!-- Left: Logo, Reset View, Reroll, Skip Blank -->
+      <div class="hud-group">
+        <button type="button" onclick="returnToLobby()" title="Back to Main Menu" class="hud-btn">
+          <span style="font-weight: 900; font-size: 14px; color: #fff;">Terra<span style="color: #34d399;">Guessr</span></span>
+        </button>
+
+        <button type="button" onclick="resetToStartPosition()" title="Reset View to Starting Heading & Coordinates" class="hud-btn">
+          <svg class="icon-sm" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
           </svg>
-          <span class="hidden sm:inline">Reset View</span>
+          <span>Reset View</span>
         </button>
 
-        <button id="btn-reroll-location" onclick="rerollCurrentLocation()" title="Skip blank road or reroll to a fresh coordinate (Shortcut: R)" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 backdrop-blur-md border border-amber-500/40 shadow-xl flex items-center gap-1.5 text-xs font-extrabold text-amber-300 hover:text-amber-200 transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <button type="button" id="btn-reroll-location" onclick="rerollCurrentLocation()" title="Reroll to a fresh road coordinate (Shortcut: R)" class="hud-btn hud-btn-amber">
+          <svg class="icon-sm" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
           </svg>
-          <span>New Road / Reroll <span id="hud-rerolls-left" class="font-mono text-[11px] opacity-85">(∞)</span></span>
+          <span>New Road / Reroll <span id="hud-rerolls-left" class="font-mono">(∞)</span></span>
         </button>
 
-        <button id="btn-skip-blank" onclick="skipBlankToGuaranteed()" title="Jump immediately to a guaranteed verified panorama if this random OSM road has no Street View" class="px-3 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 shadow-xl flex items-center gap-1.5 text-xs font-bold text-cyan-300 hover:text-cyan-200 transition cursor-pointer">
+        <button type="button" id="btn-skip-blank" onclick="skipBlankToGuaranteed()" title="Jump immediately to a guaranteed verified panorama if this random OSM road has no Street View" class="hud-btn hud-btn-cyan">
           <span>⚡ Skip Blank View</span>
         </button>
       </div>
 
-      <!-- Center: Compass / Heading Indicator + Spawn Source & Movement Mode Badge -->
-      <div class="pointer-events-auto hidden xl:flex items-center gap-3 px-4 py-2 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 shadow-xl">
-        <div class="relative w-6 h-6 rounded-full border border-slate-600 flex items-center justify-center">
-          <div id="compass-needle" class="w-0.5 h-4 bg-gradient-to-b from-rose-500 to-slate-300 rounded-full"></div>
+      <!-- Center: Compass & Active Mode Badges -->
+      <div class="hud-compass-pill">
+        <div class="compass-dial">
+          <div id="compass-needle"></div>
         </div>
-        <div class="text-xs font-mono font-bold text-slate-300">
-          HDG <span id="heading-deg" class="text-white">000°</span>
+        <div class="font-mono" style="font-size: 12px; font-weight: 700; color: #cbd5e1;">
+          HDG <span id="heading-deg" style="color: #fff;">000°</span>
         </div>
-        <span id="hud-spawn-badge" class="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-black uppercase tracking-wider text-cyan-300">
-          OSM ROAD SNAP
+        <span id="hud-spawn-badge" class="hud-badge badge-cyan">🛰️ LIVE OSM ROAD</span>
+        <span id="hud-movement-badge" class="hud-badge badge-emerald">STANDARD</span>
+      </div>
+
+      <!-- Right: API Key Pill + Match Telemetry Pill -->
+      <div class="hud-group">
+        <button type="button" onclick="openApiModal()" id="hud-api-pill" title="Configure Optional Google Maps API Key" class="hud-btn">
+          <span id="hud-api-dot" style="width: 8px; height: 8px; border-radius: 9999px; background: #94a3b8;"></span>
+          <span id="hud-api-pill-text">Add Google Maps Key</span>
+        </button>
+
+        <div class="telemetry-pill">
+          <div class="telemetry-cell telemetry-hide-sm">
+            <div class="telemetry-label">Region</div>
+            <div id="hud-region" class="telemetry-val">World</div>
+          </div>
+
+          <div class="telemetry-cell">
+            <div id="hud-round-label" class="telemetry-label">Round</div>
+            <div id="hud-round" class="telemetry-val font-mono" style="color: #34d399;">1 / 5</div>
+          </div>
+
+          <div class="telemetry-cell">
+            <div class="telemetry-label">Score</div>
+            <div id="hud-score" class="telemetry-val font-mono">0</div>
+          </div>
+
+          <div id="hud-timer-box" class="telemetry-cell hidden" style="background: rgba(6, 10, 19, 0.65);">
+            <div class="telemetry-label">Time</div>
+            <div id="hud-timer" class="telemetry-val font-mono" style="color: #fbbf24;">02:00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C. Floating Bottom-Right Interactive Guessing Mini-Map -->
+    <div id="mini-map-wrapper"
+         onmouseenter="expandMiniMap(true)"
+         onmouseleave="expandMiniMap(false)">
+
+      <!-- Mini-Map Top Control Bar -->
+      <div class="minimap-topbar">
+        <span class="minimap-title">
+          <span class="cyan-dot"></span>
+          <span>Place Pin</span>
         </span>
-        <span id="hud-movement-badge" class="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-black uppercase tracking-wider text-emerald-400">
-          STANDARD
+
+        <!-- Keyless Tile Layer Switcher (Map / OSM / Sat) -->
+        <div id="tile-switcher-group" class="tile-switcher">
+          <button type="button" onclick="setLeafletTileLayer('esri')" id="tile-btn-esri" class="tile-btn active">Map</button>
+          <button type="button" onclick="setLeafletTileLayer('osm')" id="tile-btn-osm" class="tile-btn">OSM</button>
+          <button type="button" onclick="setLeafletTileLayer('satellite')" id="tile-btn-satellite" class="tile-btn">Sat</button>
+        </div>
+
+        <div class="minimap-actions">
+          <button type="button" onclick="togglePinLock()" id="btn-pin-map" title="Pin Mini-Map Expanded" class="btn-pin-map">
+            <svg class="icon-sm" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+            </svg>
+          </button>
+          <button type="button" onclick="toggleMobileMapCollapse()" id="btn-mobile-map-toggle">Hide</button>
+        </div>
+      </div>
+
+      <!-- Map Canvas Container -->
+      <div id="guess-map-body">
+        <div id="leaflet-guess-map"></div>
+        <div id="gmaps-guess-map" class="hidden"></div>
+      </div>
+
+      <!-- Submit Guess Button -->
+      <div class="minimap-footer">
+        <button type="button" id="btn-submit-guess" disabled onclick="submitGuess()">
+          Click Map to Drop Pin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       4. ROUND RESULT OVERLAY
+  ====================================================================== -->
+  <div id="result-screen" class="hidden">
+    <div class="result-map-stage">
+      <div id="leaflet-result-map"></div>
+      <div id="gmaps-result-map" class="hidden"></div>
+
+      <div class="result-legend">
+        <span class="legend-item" style="color: #22d3ee;">
+          <span class="legend-dot" style="background: #06b6d4;"></span>
+          <span>Your Guess</span>
+        </span>
+        <span class="legend-item" style="color: #34d399;">
+          <span class="legend-dot" style="background: #10b981;"></span>
+          <span>Actual Location</span>
         </span>
       </div>
-<!-- ... existing code ... -->
+    </div>
+
+    <div class="result-bottom-panel">
+      <div class="result-inner">
+        <div class="result-info">
+          <div class="result-kicker">
+            <span>Round <span id="res-round-num">1</span> Complete</span>
+            <span>•</span>
+            <span id="res-distance-badge" style="color: #fbbf24;">0 km away</span>
+          </div>
+          <h2 id="res-location-name" class="result-location-title">Location Name</h2>
+          <p id="res-location-trivia" class="result-trivia">Location trivia appears here.</p>
+        </div>
+
+        <div class="result-score-col">
+          <div class="score-meter-box">
+            <div style="display: flex; align-items: baseline; justify-content: center; gap: 6px;">
+              <span id="res-points" class="score-meter-num font-mono">0</span>
+              <span style="font-size: 11px; font-weight: 700; color: #94a3b8;">/ 5,000 PTS</span>
+            </div>
+            <div class="score-bar-track">
+              <div id="res-points-bar"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-next-round" onclick="proceedToNextRound()" class="btn-next-round">
+            NEXT ROUND →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       5. FINAL EXPEDITION SUMMARY SCREEN
+  ====================================================================== -->
+  <div id="summary-screen" class="hidden">
+    <div class="summary-card">
+      <div class="summary-hero">
+        <div id="summary-rank-badge" class="rank-badge">MASTER CARTOGRAPHER</div>
+        <h2 style="font-size: 28px; font-weight: 900; color: #fff;">Expedition Complete</h2>
+        <div style="margin-top: 12px; display: flex; align-items: baseline; justify-content: center; gap: 8px;">
+          <span id="summary-total-score" class="font-mono" style="font-size: 46px; font-weight: 900; color: #34d399;">0</span>
+          <span id="summary-max-score" style="font-size: 17px; font-weight: 700; color: #94a3b8;">/ 25,000</span>
+        </div>
+        <p id="summary-avg-distance" style="margin-top: 6px; font-size: 13px; color: #94a3b8;">
+          Average distance error: 0 km
+        </p>
+      </div>
+
+      <div class="summary-body">
+        <div class="config-label" style="margin-bottom: 10px;">Round Breakdown</div>
+        <div id="summary-rounds-list"></div>
+
+        <div class="summary-actions">
+          <button type="button" onclick="returnToLobby()" class="btn-slate-sm" style="padding: 13px 22px; font-size: 13px;">
+            Change Settings
+          </button>
+          <button type="button" onclick="startNewGame()" class="btn-emerald-sm" style="padding: 13px 26px; font-size: 13px;">
+            Play Again
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Box -->
+  <div id="toast-box" class="hidden"></div>
+
+  <!-- =====================================================================
+       JAVASCRIPT GAME ENGINE
+  ====================================================================== -->
   <script>
     /**
-     * EXPANDED CURATED GLOBAL STREET VIEW POOL (155 Verified Real-World Coordinates across ~85+ Countries)
-     * Tags: rural (rural/scenic highways), landmark (capitals & major landmarks)
+     * 155 VERIFIED GLOBAL STREET VIEW COORDINATES ACROSS ~85+ COUNTRIES
      */
     const CURATED_LOCATIONS = [
       // ==================== EUROPE (46) ====================
@@ -298,8 +1908,7 @@
     ];
 
     /**
-     * HIGH-COVERAGE GLOBAL ROAD CORRIDOR GENERATORS (60 Verified Paved Road Segments)
-     * Used as an instant offline/fast fallback if Overpass API times out.
+     * 60 VERIFIED PAVED HIGHWAY CORRIDORS FOR INSTANT INTERPOLATED SPAWNS
      */
     const GLOBAL_ROAD_CORRIDORS = [
       // Europe (20)
@@ -465,8 +2074,347 @@
       'https://overpass-api.de/api/interpreter',
       'https://overpass.kumi.systems/api/interpreter'
     ];
-// ... existing code ...
-      // Update HUD Region & Movement Badges
+
+    const LEAFLET_TILE_SOURCES = {
+      esri: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri'
+      },
+      osm: {
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution: '&copy; OpenStreetMap contributors'
+      },
+      satellite: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri'
+      }
+    };
+
+    const HISTORY_STORAGE_KEY = 'terraguessr_played_history_v2';
+
+    /**
+     * GLOBAL GAME STATE
+     */
+    const state = {
+      googleApiKey: localStorage.getItem('terraguessr_gmaps_key') || '',
+      googleMapsLoaded: false,
+      activeTileStyle: 'esri',
+      region: 'world',
+      matchFormat: '5',
+      totalRounds: 5,
+      timerSeconds: 0,
+      movementMode: 'standard',
+      spawnSource: 'hybrid',
+      randomizeHeading: true,
+      useRandomWorldCoords: true,
+      maxRerolls: 99,
+      rerollsRemaining: 99,
+
+      currentRound: 1,
+      score: 0,
+      history: [],
+      sessionUsedIds: new Set(),
+      persistedPlayedIds: new Set(),
+
+      currentTarget: null,
+      guessLatLng: null,
+      timerInterval: null,
+      timeRemaining: 0,
+
+      gmapsPano: null,
+      gmapsGuessMap: null,
+      gmapsGuessMarker: null,
+      gmapsResultMap: null,
+      gmapsResultLayers: [],
+
+      leafletGuessMap: null,
+      leafletGuessTileLayer: null,
+      leafletGuessMarker: null,
+      leafletResultMap: null,
+      leafletResultTileLayer: null,
+      leafletResultLayers: [],
+
+      miniMapPinned: false,
+      mobileMapCollapsed: false
+    };
+
+    /**
+     * INITIALIZATION ON PAGE LOAD
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadPersistedPlayedHistory();
+      updatePoolTrackerUI();
+      updateApiStatusUI();
+
+      if (state.googleApiKey) {
+        document.getElementById('input-api-key').value = state.googleApiKey;
+        const lobbyInput = document.getElementById('lobby-api-input');
+        if (lobbyInput) lobbyInput.value = state.googleApiKey;
+        loadGoogleMapsScript(state.googleApiKey, true);
+      }
+
+      // Keyboard Shortcuts: Spacebar to submit guess, R to reroll
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        const gameVisible = !document.getElementById('game-screen').classList.contains('hidden');
+        const resultVisible = !document.getElementById('result-screen').classList.contains('hidden');
+
+        if (gameVisible && !resultVisible) {
+          if (e.code === 'Space') {
+            if (state.guessLatLng && !document.getElementById('btn-submit-guess').disabled) {
+              e.preventDefault();
+              submitGuess();
+            }
+          } else if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            rerollCurrentLocation();
+          }
+        }
+      });
+    });
+
+    /**
+     * CROSS-SESSION ANTI-REPEAT HISTORY
+     */
+    function loadPersistedPlayedHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.persistedPlayedIds = new Set(parsed);
+          }
+        }
+      } catch (e) {
+        state.persistedPlayedIds = new Set();
+      }
+    }
+
+    function savePersistedPlayedHistory() {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify([...state.persistedPlayedIds]));
+      } catch (e) {}
+      updatePoolTrackerUI();
+    }
+
+    function resetPlayedHistory() {
+      state.persistedPlayedIds.clear();
+      state.sessionUsedIds.clear();
+      try {
+        localStorage.removeItem(HISTORY_STORAGE_KEY);
+      } catch (e) {}
+      updatePoolTrackerUI();
+      showToast('Played location history reset — all 155+ locations unlocked!');
+    }
+
+    function getFilteredCuratedPool(regionKey) {
+      if (regionKey === 'world') return CURATED_LOCATIONS;
+      if (regionKey === 'rural_highways') {
+        return CURATED_LOCATIONS.filter(loc => Array.isArray(loc.tags) && loc.tags.includes('rural'));
+      }
+      if (regionKey === 'capitals_landmarks') {
+        return CURATED_LOCATIONS.filter(loc => Array.isArray(loc.tags) && loc.tags.includes('landmark'));
+      }
+      return CURATED_LOCATIONS.filter(loc => loc.region === regionKey);
+    }
+
+    function updatePoolTrackerUI() {
+      const regionSel = document.getElementById('select-region');
+      const regionKey = regionSel ? regionSel.value : state.region;
+      const pool = getFilteredCuratedPool(regionKey);
+      const unseenCount = pool.filter(loc => !state.persistedPlayedIds.has(loc.id)).length;
+      const el = document.getElementById('pool-remaining-count');
+      if (el) {
+        el.textContent = `${unseenCount} / ${pool.length}`;
+      }
+    }
+
+    function showToast(msg, duration = 3500) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._timeout);
+      box._timeout = setTimeout(() => {
+        box.classList.add('hidden');
+      }, duration);
+    }
+
+    /**
+     * OPTIONAL GOOGLE MAPS API KEY MANAGEMENT
+     */
+    function toggleLobbyApiDrawer() {
+      const drawer = document.getElementById('lobby-api-drawer');
+      const chevron = document.getElementById('lobby-drawer-chevron');
+      const isHidden = drawer.classList.toggle('hidden');
+      if (chevron) {
+        chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      }
+    }
+
+    function saveLobbyApiKey() {
+      const key = document.getElementById('lobby-api-input').value.trim();
+      if (!key) {
+        openApiModal();
+        return;
+      }
+      document.getElementById('input-api-key').value = key;
+      localStorage.setItem('terraguessr_gmaps_key', key);
+      state.googleApiKey = key;
+      loadGoogleMapsScript(key, false);
+    }
+
+    function openApiModal() {
+      const modal = document.getElementById('api-modal');
+      document.getElementById('api-modal-error').classList.add('hidden');
+      if (state.googleApiKey) {
+        document.getElementById('input-api-key').value = state.googleApiKey;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeApiModal() {
+      document.getElementById('api-modal').classList.add('hidden');
+    }
+
+    function clearApiKey() {
+      localStorage.removeItem('terraguessr_gmaps_key');
+      state.googleApiKey = '';
+      state.googleMapsLoaded = false;
+      document.getElementById('input-api-key').value = '';
+      const lobbyInput = document.getElementById('lobby-api-input');
+      if (lobbyInput) lobbyInput.value = '';
+      updateApiStatusUI();
+      closeApiModal();
+      if (!document.getElementById('game-screen').classList.contains('hidden') && state.currentTarget) {
+        renderStreetView(state.currentTarget);
+        initGuessingMap();
+      }
+      showToast('API key cleared — using Keyless OSM Road Snapper Mode');
+    }
+
+    function saveAndLoadGoogleMaps() {
+      const key = document.getElementById('input-api-key').value.trim();
+      const errEl = document.getElementById('api-modal-error');
+      if (!key) {
+        errEl.textContent = 'Please enter a valid Google Maps JavaScript API key, or click "Clear Key (Keyless Mode)".';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      localStorage.setItem('terraguessr_gmaps_key', key);
+      state.googleApiKey = key;
+      const lobbyInput = document.getElementById('lobby-api-input');
+      if (lobbyInput) lobbyInput.value = key;
+      loadGoogleMapsScript(key, false);
+    }
+
+    function loadGoogleMapsScript(apiKey, silent = false) {
+      const btn = document.getElementById('btn-save-api-key');
+      if (btn) btn.textContent = 'Connecting...';
+
+      const existing = document.getElementById('gmaps-sdk-script');
+      if (existing) existing.remove();
+
+      window.gm_authFailure = function () {
+        state.googleMapsLoaded = false;
+        updateApiStatusUI();
+        if (btn) btn.textContent = 'Save & Activate';
+        const errEl = document.getElementById('api-modal-error');
+        errEl.textContent = 'Google Maps authentication failed. Verify your API key and ensure "Maps JavaScript API" is enabled.';
+        errEl.classList.remove('hidden');
+        if (!silent) openApiModal();
+      };
+
+      window.onGoogleMapsReady = function () {
+        state.googleMapsLoaded = true;
+        updateApiStatusUI();
+        if (btn) btn.textContent = 'Save & Activate';
+        closeApiModal();
+        if (!silent) {
+          showToast('Native Google Maps StreetViewPanorama activated!');
+        }
+        if (!document.getElementById('game-screen').classList.contains('hidden') && state.currentTarget) {
+          renderStreetView(state.currentTarget);
+          initGuessingMap();
+        }
+      };
+
+      const script = document.createElement('script');
+      script.id = 'gmaps-sdk-script';
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=onGoogleMapsReady`;
+      script.async = true;
+      script.defer = true;
+      script.onerror = () => {
+        state.googleMapsLoaded = false;
+        updateApiStatusUI();
+        if (btn) btn.textContent = 'Save & Activate';
+        showToast('Network error loading Google Maps SDK. Using Keyless OSM Road Snapper.');
+      };
+      document.head.appendChild(script);
+    }
+
+    function updateApiStatusUI() {
+      const dot = document.getElementById('api-status-dot');
+      const title = document.getElementById('api-status-title');
+      const sub = document.getElementById('api-status-sub');
+      const tag = document.getElementById('native-gmaps-tag');
+      const randomWrap = document.getElementById('random-world-toggle-wrap');
+      const clearLobbyBtn = document.getElementById('btn-lobby-clear-key');
+      const hudApiText = document.getElementById('hud-api-pill-text');
+      const hudApiDot = document.getElementById('hud-api-dot');
+      const tileSwitcher = document.getElementById('tile-switcher-group');
+
+      if (state.googleMapsLoaded) {
+        dot.style.background = '#34d399';
+        title.textContent = 'Google Maps Native API Active';
+        sub.textContent = 'Native StreetViewPanorama + global coverage scan';
+        tag.textContent = 'Active';
+        tag.className = 'tag-pill active';
+        randomWrap.classList.remove('hidden');
+        randomWrap.style.display = 'flex';
+        if (clearLobbyBtn) clearLobbyBtn.classList.remove('hidden');
+        if (hudApiText) hudApiText.textContent = 'Google Maps API Active';
+        if (hudApiDot) hudApiDot.style.background = '#34d399';
+        if (tileSwitcher) tileSwitcher.classList.add('hidden');
+      } else {
+        dot.style.background = '#34d399';
+        title.textContent = 'Keyless OSM Road Snapper Active';
+        sub.textContent = 'Millions of roads + 155+ verified spots';
+        tag.textContent = 'Optional';
+        tag.className = 'tag-pill';
+        randomWrap.classList.add('hidden');
+        if (clearLobbyBtn) clearLobbyBtn.classList.add('hidden');
+        if (hudApiText) hudApiText.textContent = 'Add Google Maps Key';
+        if (hudApiDot) hudApiDot.style.background = '#94a3b8';
+        if (tileSwitcher) tileSwitcher.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * GAME FLOW: START, LOAD ROUND, TIMER
+     */
+    function startNewGame() {
+      state.region = document.getElementById('select-region').value;
+      state.matchFormat = document.getElementById('select-mode').value;
+      if (state.matchFormat === 'endless' || state.matchFormat === 'survival') {
+        state.totalRounds = 0;
+      } else {
+        state.totalRounds = parseInt(state.matchFormat, 10);
+      }
+
+      state.timerSeconds = parseInt(document.getElementById('select-timer').value, 10);
+      state.movementMode = document.getElementById('select-movement').value;
+      state.spawnSource = document.getElementById('select-spawn-source').value;
+      state.randomizeHeading = document.getElementById('checkbox-random-heading').checked;
+      state.useRandomWorldCoords = state.googleMapsLoaded && document.getElementById('checkbox-random-world').checked;
+      state.maxRerolls = parseInt(document.getElementById('select-rerolls').value, 10);
+      state.rerollsRemaining = state.maxRerolls;
+
+      state.currentRound = 1;
+      state.score = 0;
+      state.history = [];
+      state.sessionUsedIds.clear();
+
       const regionLabels = {
         world: 'World',
         europe: 'Europe',
@@ -486,14 +2434,13 @@
       const movBadge = document.getElementById('hud-movement-badge');
       movBadge.textContent = movLabels[state.movementMode] || 'STANDARD (FREE MOVE)';
       movBadge.className = state.movementMode === 'nmpz'
-        ? 'px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-[10px] font-black uppercase tracking-wider text-rose-300'
+        ? 'hud-badge badge-rose'
         : state.movementMode === 'nomove'
-          ? 'px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-[10px] font-black uppercase tracking-wider text-amber-300'
-          : 'px-2 py-0.5 rounded-md bg-slate-800 text-[10px] font-black uppercase tracking-wider text-emerald-400';
+          ? 'hud-badge badge-amber'
+          : 'hud-badge badge-emerald';
 
       updateRerollHUD();
 
-      // Switch Screens
       document.getElementById('lobby-screen').classList.add('hidden');
       document.getElementById('summary-screen').classList.add('hidden');
       document.getElementById('result-screen').classList.add('hidden');
@@ -514,16 +2461,11 @@
       if (state.maxRerolls >= 90) {
         countEl.textContent = '(∞)';
         btn.disabled = false;
-        btn.classList.remove('opacity-40', 'cursor-not-allowed');
+        btn.style.opacity = '1';
       } else {
         countEl.textContent = `(${state.rerollsRemaining})`;
-        if (state.rerollsRemaining <= 0) {
-          btn.disabled = true;
-          btn.classList.add('opacity-40', 'cursor-not-allowed');
-        } else {
-          btn.disabled = false;
-          btn.classList.remove('opacity-40', 'cursor-not-allowed');
-        }
+        btn.disabled = state.rerollsRemaining <= 0;
+        btn.style.opacity = state.rerollsRemaining <= 0 ? '0.45' : '1';
       }
     }
 
@@ -538,7 +2480,7 @@
         updateRerollHUD();
       }
       showToast('Snapping to a new road coordinate...');
-      loadRound(state.currentRound, true);
+      loadRound(state.currentRound, true, false);
     }
 
     function skipBlankToGuaranteed() {
@@ -563,7 +2505,7 @@
       const guessBtn = document.getElementById('btn-submit-guess');
       guessBtn.disabled = true;
       guessBtn.textContent = 'Click Map to Drop Pin';
-      guessBtn.className = 'w-full py-2.5 rounded-xl bg-slate-800 text-slate-500 font-extrabold text-xs sm:text-sm tracking-wider uppercase transition cursor-not-allowed';
+      guessBtn.className = '';
 
       // Update Top HUD
       const roundLabel = document.getElementById('hud-round-label');
@@ -582,35 +2524,33 @@
       // Show loader
       const loader = document.getElementById('round-loader');
       loader.classList.remove('hidden');
-      loader.classList.add('flex');
 
-      // Reset mini-map view & markers
       resetGuessingMapState();
       if (state.leafletGuessMap) {
         setTimeout(() => state.leafletGuessMap.invalidateSize(), 60);
       }
 
-      // Select Target Location via Live OSM Overpass Road Snapper / Hybrid / Curated Engine
+      // Select Target Location
       let target = forceGuaranteedCurated
         ? pickCuratedLocation()
         : await selectNextTargetLocation();
       state.currentTarget = target;
 
-      // Update Spawn Source HUD pill
+      // Update Spawn Source HUD Badge
       const spawnBadge = document.getElementById('hud-spawn-badge');
       if (spawnBadge && target) {
         if (target.id && target.id.startsWith('osm_')) {
           spawnBadge.textContent = '🛰️ LIVE OSM ROAD';
-          spawnBadge.className = 'px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-black uppercase tracking-wider text-cyan-300';
+          spawnBadge.className = 'hud-badge badge-cyan';
         } else if (target.id && target.id.startsWith('corridor_')) {
           spawnBadge.textContent = '🛣️ HIGHWAY CORRIDOR';
-          spawnBadge.className = 'px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-[10px] font-black uppercase tracking-wider text-indigo-300';
+          spawnBadge.className = 'hud-badge badge-indigo';
         } else if (target.id && target.id.startsWith('live_')) {
           spawnBadge.textContent = '🌐 GMAPS LIVE SCAN';
-          spawnBadge.className = 'px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider text-emerald-300';
+          spawnBadge.className = 'hud-badge badge-emerald';
         } else {
           spawnBadge.textContent = '📍 VERIFIED POOL';
-          spawnBadge.className = 'px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-black uppercase tracking-wider text-slate-300';
+          spawnBadge.className = 'hud-badge badge-slate';
         }
       }
 
@@ -631,9 +2571,8 @@
 
       setTimeout(() => {
         loader.classList.add('hidden');
-        loader.classList.remove('flex');
         startRoundTimer();
-      }, 380);
+      }, 360);
     }
 
     /**
@@ -650,13 +2589,12 @@
         }
       }
 
-      // 2. Keyless Live OpenStreetMap Overpass API Road Snapper (100% Free, Zero Key)
+      // 2. Keyless Live OpenStreetMap Overpass API Road Snapper
       if (state.spawnSource === 'osm_live' || (state.spawnSource === 'hybrid' && Math.random() < 0.60)) {
         document.getElementById('loader-text').textContent = 'Snapping to live OpenStreetMap paved roads worldwide...';
         const osmRoadTarget = await findLiveOpenStreetMapRoadLocation(state.region);
         if (osmRoadTarget) return osmRoadTarget;
 
-        // Fast fallback to 60 verified highway corridors if Overpass is rate-limited/slow
         document.getElementById('loader-text').textContent = 'Interpolating verified highway corridor...';
         return generateRandomRoadCorridorLocation(state.region);
       }
@@ -668,9 +2606,6 @@
 
     /**
      * LIVE KEYLESS OPENSTREETMAP OVERPASS API ROAD SNAPPER + NOMINATIM REVERSE GEOCODER
-     * Picks random points inside ~80 Street-View-covered country boxes, queries Overpass for
-     * real driveable paved roads, snaps onto an actual road coordinate, and reverse-geocodes
-     * the real road, town/city, and country name.
      */
     async function findLiveOpenStreetMapRoadLocation(regionKey) {
       let boxes = [];
@@ -685,7 +2620,6 @@
         boxes = REGION_SCAN_BOXES[regionKey] || REGION_SCAN_BOXES.europe;
       }
 
-      // Prefer major highways when 'rural_highways' is selected, or all public roads otherwise
       const highwayRegex = regionKey === 'rural_highways'
         ? '^(motorway|trunk|primary|secondary|tertiary)$'
         : '^(motorway|trunk|primary|secondary|tertiary|residential|unclassified)$';
@@ -716,14 +2650,12 @@
           const ways = (data.elements || []).filter(el => el.type === 'way' && Array.isArray(el.geometry) && el.geometry.length > 0);
           if (ways.length === 0) continue;
 
-          // Pick a random road way and a random node along its geometry
           const chosenWay = ways[Math.floor(Math.random() * ways.length)];
           const node = chosenWay.geometry[Math.floor(Math.random() * chosenWay.geometry.length)];
           const roadLat = Number(node.lat.toFixed(6));
           const roadLng = Number(node.lon.toFixed(6));
           const roadTagName = chosenWay.tags?.name || chosenWay.tags?.ref || '';
 
-          // Reverse-geocode via free Nominatim API for real town, region, and country name
           const geoInfo = await reverseGeocodeNominatim(roadLat, roadLng, box.country, roadTagName);
 
           return {
@@ -735,9 +2667,7 @@
             heading: Math.floor(Math.random() * 360),
             trivia: geoInfo.trivia
           };
-        } catch (err) {
-          // Try next probe / fallback endpoint
-        }
+        } catch (err) {}
       }
 
       return null;
@@ -770,7 +2700,6 @@
         const country = addr.country || fallbackCountry;
 
         const parts = [road, locality, stateName, country].filter(Boolean);
-        // Deduplicate adjacent identical names
         const uniqueParts = parts.filter((val, idx) => idx === 0 || val !== parts[idx - 1]);
         const displayName = uniqueParts.length > 0 ? uniqueParts.join(', ') : defaultTitle;
 
@@ -780,7 +2709,57 @@
         return { displayName: defaultTitle, trivia: defaultTrivia };
       }
     }
-// ... existing code ...
+
+    function generateRandomRoadCorridorLocation(regionKey) {
+      let corridors = GLOBAL_ROAD_CORRIDORS;
+      if (regionKey !== 'world' && regionKey !== 'rural_highways' && regionKey !== 'capitals_landmarks') {
+        corridors = GLOBAL_ROAD_CORRIDORS.filter(c => c.region === regionKey);
+      }
+      if (corridors.length === 0) corridors = GLOBAL_ROAD_CORRIDORS;
+
+      const corridor = corridors[Math.floor(Math.random() * corridors.length)];
+      const t = 0.08 + Math.random() * 0.84;
+      const lat = corridor.lat1 + (corridor.lat2 - corridor.lat1) * t;
+      const lng = corridor.lng1 + (corridor.lng2 - corridor.lng1) * t;
+
+      return {
+        id: `corridor_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: corridor.name,
+        region: corridor.region,
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        heading: Math.floor(Math.random() * 360),
+        trivia: `Interpolated point along ${corridor.name} (${lat.toFixed(4)}°, ${lng.toFixed(4)}°).`
+      };
+    }
+
+    function pickCuratedLocation() {
+      const pool = getFilteredCuratedPool(state.region);
+      let available = pool.filter(loc => !state.sessionUsedIds.has(loc.id) && !state.persistedPlayedIds.has(loc.id));
+
+      if (available.length === 0) {
+        available = pool.filter(loc => !state.sessionUsedIds.has(loc.id));
+        if (available.length > 0) {
+          pool.forEach(loc => state.persistedPlayedIds.delete(loc.id));
+          savePersistedPlayedHistory();
+        }
+      }
+
+      if (available.length === 0) {
+        state.sessionUsedIds.clear();
+        pool.forEach(loc => state.persistedPlayedIds.delete(loc.id));
+        savePersistedPlayedHistory();
+        available = pool;
+      }
+
+      const chosen = available[Math.floor(Math.random() * available.length)];
+      const heading = state.randomizeHeading ? Math.floor(Math.random() * 360) : (chosen.heading || 0);
+      return { ...chosen, heading };
+    }
+
+    /**
+     * STREET VIEW RENDERER
+     */
     function renderStreetView(target) {
       const gmapsPanoEl = document.getElementById('gmaps-pano');
       const embedWrapperEl = document.getElementById('embed-pano-wrapper');
@@ -790,7 +2769,6 @@
       const heading = target.heading || 0;
       updateCompass(heading);
 
-      // Apply NMPZ static shield only when movementMode === 'nmpz'
       if (state.movementMode === 'nmpz') {
         nmpzShield.classList.remove('hidden');
         embedIframeEl.style.pointerEvents = 'none';
@@ -800,13 +2778,650 @@
       }
 
       if (state.googleMapsLoaded && window.google && google.maps) {
-// ... existing code ...
-      // record played ID so it won't repeat across sessions
-      if (
-        target &&
-        target.id &&
-        !target.id.startsWith('osm_') &&
-        !target.id.startsWith('corridor_') &&
-        !target.id.startsWith('live_')
-      ) {
-// ... existing code ...
+        embedWrapperEl.classList.add('hidden');
+        embedIframeEl.src = 'about:blank';
+        gmapsPanoEl.classList.remove('hidden');
+
+        const allowMove = state.movementMode === 'standard';
+        const allowPanZoom = state.movementMode !== 'nmpz';
+
+        if (!state.gmapsPano) {
+          state.gmapsPano = new google.maps.StreetViewPanorama(gmapsPanoEl, {
+            position: { lat: target.lat, lng: target.lng },
+            pov: { heading, pitch: 0 },
+            zoom: 1,
+            addressControl: false,
+            showRoadLabels: false,
+            linksControl: allowMove,
+            clickToGo: allowMove,
+            panControl: allowPanZoom,
+            zoomControl: allowPanZoom,
+            scrollwheel: allowPanZoom,
+            disableDoubleClickZoom: !allowMove,
+            fullscreenControl: false,
+            motionTracking: false,
+            motionTrackingControl: false
+          });
+
+          state.gmapsPano.addListener('pov_changed', () => {
+            const pov = state.gmapsPano.getPov();
+            if (pov && typeof pov.heading === 'number') {
+              updateCompass(pov.heading);
+            }
+          });
+        } else {
+          state.gmapsPano.setOptions({
+            linksControl: allowMove,
+            clickToGo: allowMove,
+            panControl: allowPanZoom,
+            zoomControl: allowPanZoom,
+            scrollwheel: allowPanZoom,
+            disableDoubleClickZoom: !allowMove
+          });
+          state.gmapsPano.setPosition({ lat: target.lat, lng: target.lng });
+          state.gmapsPano.setPov({ heading, pitch: 0 });
+          state.gmapsPano.setZoom(1);
+        }
+      } else {
+        gmapsPanoEl.classList.add('hidden');
+        embedWrapperEl.classList.remove('hidden');
+
+        const embedUrl = `https://maps.google.com/maps?q=&layer=c&cbll=${target.lat},${target.lng}&cbp=11,${heading},0,0,0&output=svembed`;
+        embedIframeEl.src = embedUrl;
+      }
+    }
+
+    /**
+     * NATIVE GOOGLE MAPS RANDOM WORLD STREET VIEW SCANNER
+     */
+    function findRandomGoogleStreetViewLocation(regionKey) {
+      return new Promise((resolve) => {
+        const svService = new google.maps.StreetViewService();
+        let boxes = [];
+        if (regionKey === 'world' || regionKey === 'rural_highways' || regionKey === 'capitals_landmarks') {
+          boxes = [
+            ...REGION_SCAN_BOXES.europe,
+            ...REGION_SCAN_BOXES.americas,
+            ...REGION_SCAN_BOXES.asia_oceania,
+            ...REGION_SCAN_BOXES.africa_mideast
+          ];
+        } else {
+          boxes = REGION_SCAN_BOXES[regionKey] || REGION_SCAN_BOXES.europe;
+        }
+
+        let attempts = 0;
+        const maxAttempts = 20;
+
+        function tryNext() {
+          if (attempts >= maxAttempts) {
+            resolve(null);
+            return;
+          }
+          attempts++;
+          const box = boxes[Math.floor(Math.random() * boxes.length)];
+          const randLat = box.minLat + Math.random() * (box.maxLat - box.minLat);
+          const randLng = box.minLng + Math.random() * (box.maxLng - box.minLng);
+
+          svService.getPanorama(
+            {
+              location: { lat: randLat, lng: randLng },
+              radius: 75000,
+              source: google.maps.StreetViewSource.OUTDOOR
+            },
+            (data, status) => {
+              if (status === 'OK' && data && data.location && data.location.latLng) {
+                const lat = data.location.latLng.lat();
+                const lng = data.location.latLng.lng();
+                const desc = data.location.description || data.location.shortDescription || `${box.country} (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                resolve({
+                  id: `live_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  name: desc,
+                  region: box.region,
+                  lat,
+                  lng,
+                  heading: Math.floor(Math.random() * 360),
+                  trivia: `Discovered via live Google Street View global sampling in ${box.country} at ${lat.toFixed(4)}°, ${lng.toFixed(4)}°.`
+                });
+              } else {
+                tryNext();
+              }
+            }
+          );
+        }
+
+        tryNext();
+      });
+    }
+
+    function resetToStartPosition() {
+      if (!state.currentTarget) return;
+      if (state.googleMapsLoaded && state.gmapsPano) {
+        state.gmapsPano.setPosition({ lat: state.currentTarget.lat, lng: state.currentTarget.lng });
+        state.gmapsPano.setPov({ heading: state.currentTarget.heading || 0, pitch: 0 });
+        showToast('Returned to starting coordinates');
+      } else {
+        renderStreetView(state.currentTarget);
+        showToast('View reset to starting angle');
+      }
+    }
+
+    function updateCompass(heading) {
+      const normalized = ((Math.round(heading) % 360) + 360) % 360;
+      document.getElementById('heading-deg').textContent = `${String(normalized).padStart(3, '0')}°`;
+      document.getElementById('compass-needle').style.transform = `rotate(${-normalized}deg)`;
+    }
+
+    /**
+     * ROUND TIMER LOGIC
+     */
+    function startRoundTimer() {
+      clearInterval(state.timerInterval);
+      const timerBox = document.getElementById('hud-timer-box');
+
+      if (state.timerSeconds <= 0) {
+        timerBox.classList.add('hidden');
+        return;
+      }
+
+      timerBox.classList.remove('hidden');
+      state.timeRemaining = state.timerSeconds;
+      updateTimerDisplay();
+
+      state.timerInterval = setInterval(() => {
+        state.timeRemaining--;
+        updateTimerDisplay();
+
+        if (state.timeRemaining <= 0) {
+          clearInterval(state.timerInterval);
+          showToast("Time's up!");
+          submitGuess(true);
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const mins = Math.floor(state.timeRemaining / 60);
+      const secs = state.timeRemaining % 60;
+      const el = document.getElementById('hud-timer');
+      el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      el.style.color = state.timeRemaining <= 10 ? '#f43f5e' : '#fbbf24';
+    }
+
+    /**
+     * INTERACTIVE GUESSING MINI-MAP
+     */
+    function initGuessingMap() {
+      const leafletDiv = document.getElementById('leaflet-guess-map');
+      const gmapsDiv = document.getElementById('gmaps-guess-map');
+
+      if (state.googleMapsLoaded && window.google && google.maps) {
+        leafletDiv.classList.add('hidden');
+        gmapsDiv.classList.remove('hidden');
+
+        if (!state.gmapsGuessMap) {
+          state.gmapsGuessMap = new google.maps.Map(gmapsDiv, {
+            center: { lat: 20, lng: 0 },
+            zoom: 2,
+            disableDefaultUI: true,
+            zoomControl: true,
+            clickableIcons: false,
+            gestureHandling: 'greedy'
+          });
+
+          state.gmapsGuessMap.addListener('click', (e) => {
+            placeGuessPin(e.latLng.lat(), e.latLng.lng());
+          });
+        }
+      } else {
+        gmapsDiv.classList.add('hidden');
+        leafletDiv.classList.remove('hidden');
+
+        if (!state.leafletGuessMap) {
+          state.leafletGuessMap = L.map('leaflet-guess-map', {
+            center: [20, 0],
+            zoom: 2,
+            worldCopyJump: true,
+            zoomControl: true
+          });
+
+          const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
+          state.leafletGuessTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
+          }).addTo(state.leafletGuessMap);
+
+          state.leafletGuessMap.on('click', (e) => {
+            const wrapped = e.latlng.wrap();
+            placeGuessPin(wrapped.lat, wrapped.lng);
+          });
+        }
+        setTimeout(() => state.leafletGuessMap.invalidateSize(), 150);
+      }
+    }
+
+    function setLeafletTileLayer(styleKey) {
+      const source = LEAFLET_TILE_SOURCES[styleKey];
+      if (!source) return;
+      state.activeTileStyle = styleKey;
+
+      ['esri', 'osm', 'satellite'].forEach(key => {
+        const btn = document.getElementById(`tile-btn-${key}`);
+        if (!btn) return;
+        btn.className = key === styleKey ? 'tile-btn active' : 'tile-btn';
+      });
+
+      if (state.leafletGuessMap) {
+        if (state.leafletGuessTileLayer) {
+          state.leafletGuessMap.removeLayer(state.leafletGuessTileLayer);
+        }
+        state.leafletGuessTileLayer = L.tileLayer(source.url, {
+          attribution: source.attribution,
+          maxZoom: 18
+        }).addTo(state.leafletGuessMap);
+        state.leafletGuessMap.invalidateSize();
+      }
+
+      if (state.leafletResultMap) {
+        if (state.leafletResultTileLayer) {
+          state.leafletResultMap.removeLayer(state.leafletResultTileLayer);
+        }
+        state.leafletResultTileLayer = L.tileLayer(source.url, {
+          attribution: source.attribution,
+          maxZoom: 18
+        }).addTo(state.leafletResultMap);
+        state.leafletResultMap.invalidateSize();
+      }
+    }
+
+    function placeGuessPin(lat, lng) {
+      state.guessLatLng = { lat, lng };
+
+      if (state.googleMapsLoaded && state.gmapsGuessMap) {
+        if (!state.gmapsGuessMarker) {
+          state.gmapsGuessMarker = new google.maps.Marker({
+            position: { lat, lng },
+            map: state.gmapsGuessMap,
+            animation: google.maps.Animation.DROP
+          });
+        } else {
+          state.gmapsGuessMarker.setPosition({ lat, lng });
+        }
+      } else if (state.leafletGuessMap) {
+        const pinIcon = L.divIcon({
+          className: 'custom-pin',
+          html: `<div style="width:22px;height:22px;background:#06b6d4;border:3px solid #060a13;border-radius:9999px;box-shadow:0 0 0 3px rgba(6,182,212,0.45), 0 4px 12px rgba(0,0,0,0.6);"></div>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        });
+
+        if (!state.leafletGuessMarker) {
+          state.leafletGuessMarker = L.marker([lat, lng], { icon: pinIcon }).addTo(state.leafletGuessMap);
+        } else {
+          state.leafletGuessMarker.setLatLng([lat, lng]);
+        }
+      }
+
+      const btn = document.getElementById('btn-submit-guess');
+      btn.disabled = false;
+      btn.textContent = 'GUESS LOCATION';
+      btn.className = 'ready';
+    }
+
+    function resetGuessingMapState() {
+      if (state.gmapsGuessMarker) {
+        state.gmapsGuessMarker.setMap(null);
+        state.gmapsGuessMarker = null;
+      }
+      if (state.gmapsGuessMap) {
+        state.gmapsGuessMap.setCenter({ lat: 20, lng: 0 });
+        state.gmapsGuessMap.setZoom(2);
+      }
+      if (state.leafletGuessMarker && state.leafletGuessMap) {
+        state.leafletGuessMap.removeLayer(state.leafletGuessMarker);
+        state.leafletGuessMarker = null;
+      }
+      if (state.leafletGuessMap) {
+        state.leafletGuessMap.setView([20, 0], 2);
+        setTimeout(() => state.leafletGuessMap.invalidateSize(), 100);
+      }
+    }
+
+    function expandMiniMap(expand) {
+      if (window.innerWidth < 640) return;
+      const wrapper = document.getElementById('mini-map-wrapper');
+      if (state.miniMapPinned) expand = true;
+
+      if (expand) {
+        wrapper.style.width = '520px';
+        wrapper.style.height = '385px';
+      } else {
+        wrapper.style.width = '350px';
+        wrapper.style.height = '255px';
+      }
+
+      if (state.leafletGuessMap) state.leafletGuessMap.invalidateSize();
+      setTimeout(() => {
+        if (state.leafletGuessMap) state.leafletGuessMap.invalidateSize();
+        if (state.gmapsGuessMap && window.google) google.maps.event.trigger(state.gmapsGuessMap, 'resize');
+      }, 280);
+    }
+
+    function togglePinLock() {
+      state.miniMapPinned = !state.miniMapPinned;
+      const btn = document.getElementById('btn-pin-map');
+      if (state.miniMapPinned) {
+        btn.classList.add('pinned');
+        expandMiniMap(true);
+      } else {
+        btn.classList.remove('pinned');
+        expandMiniMap(false);
+      }
+    }
+
+    function toggleMobileMapCollapse() {
+      const wrapper = document.getElementById('mini-map-wrapper');
+      const body = document.getElementById('guess-map-body');
+      const btn = document.getElementById('btn-mobile-map-toggle');
+      state.mobileMapCollapsed = !state.mobileMapCollapsed;
+
+      if (state.mobileMapCollapsed) {
+        body.classList.add('hidden');
+        wrapper.style.height = 'auto';
+        btn.textContent = 'Show Map';
+      } else {
+        body.classList.remove('hidden');
+        wrapper.style.height = '225px';
+        btn.textContent = 'Hide';
+        if (state.leafletGuessMap) setTimeout(() => state.leafletGuessMap.invalidateSize(), 100);
+      }
+    }
+
+    /**
+     * HAVERSINE DISTANCE & GEOGUESSR SCORING FORMULA
+     */
+    function calculateHaversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function calculateGeoPoints(distanceKm) {
+      if (distanceKm <= 0.15) return 5000;
+      const raw = 5000 * Math.exp(-distanceKm / 1492.7);
+      return Math.max(0, Math.min(5000, Math.round(raw)));
+    }
+
+    /**
+     * SUBMIT GUESS & DISPLAY RESULT OVERLAY
+     */
+    function submitGuess(timedOut = false) {
+      clearInterval(state.timerInterval);
+
+      const target = state.currentTarget;
+      let distanceKm = 0;
+      let points = 0;
+      let guess = state.guessLatLng;
+
+      if (!guess && timedOut) {
+        distanceKm = 20000;
+        points = 0;
+      } else if (guess) {
+        distanceKm = calculateHaversineKm(guess.lat, guess.lng, target.lat, target.lng);
+        points = calculateGeoPoints(distanceKm);
+      } else {
+        return;
+      }
+
+      state.score += points;
+      state.history.push({
+        round: state.currentRound,
+        locationName: target.name,
+        targetLatLng: { lat: target.lat, lng: target.lng },
+        guessLatLng: guess,
+        distanceKm,
+        points
+      });
+
+      document.getElementById('res-round-num').textContent = state.currentRound;
+      document.getElementById('res-location-name').textContent = target.name;
+      document.getElementById('res-location-trivia').textContent = target.trivia || '';
+
+      const distanceMiles = distanceKm * 0.621371;
+      if (!guess) {
+        document.getElementById('res-distance-badge').textContent = 'No pin placed (Timed out)';
+      } else if (distanceKm < 1) {
+        document.getElementById('res-distance-badge').textContent = `${Math.round(distanceKm * 1000)} m (${Math.round(distanceMiles * 5280)} ft) away`;
+      } else {
+        document.getElementById('res-distance-badge').textContent = `${Math.round(distanceKm).toLocaleString()} km (${Math.round(distanceMiles).toLocaleString()} mi) away`;
+      }
+
+      document.getElementById('res-points').textContent = points.toLocaleString();
+      const pct = Math.round((points / 5000) * 100);
+      const bar = document.getElementById('res-points-bar');
+      bar.style.width = '0%';
+      setTimeout(() => { bar.style.width = `${pct}%`; }, 80);
+
+      const nextBtn = document.getElementById('btn-next-round');
+      if (state.matchFormat === 'survival' && points < 3500) {
+        nextBtn.textContent = 'STREAK ENDED • VIEW SUMMARY →';
+      } else if (state.totalRounds > 0 && state.currentRound >= state.totalRounds) {
+        nextBtn.textContent = 'VIEW FINAL SUMMARY →';
+      } else {
+        nextBtn.textContent = 'NEXT ROUND →';
+      }
+
+      document.getElementById('result-screen').classList.remove('hidden');
+      renderResultComparisonMap(guess, target);
+    }
+
+    function renderResultComparisonMap(guess, target) {
+      const leafletDiv = document.getElementById('leaflet-result-map');
+      const gmapsDiv = document.getElementById('gmaps-result-map');
+
+      if (state.googleMapsLoaded && window.google && google.maps) {
+        leafletDiv.classList.add('hidden');
+        gmapsDiv.classList.remove('hidden');
+
+        if (!state.gmapsResultMap) {
+          state.gmapsResultMap = new google.maps.Map(gmapsDiv, {
+            center: { lat: target.lat, lng: target.lng },
+            zoom: 4,
+            disableDefaultUI: true,
+            zoomControl: true
+          });
+        }
+
+        state.gmapsResultLayers.forEach(layer => layer.setMap(null));
+        state.gmapsResultLayers = [];
+
+        const bounds = new google.maps.LatLngBounds();
+
+        const targetMarker = new google.maps.Marker({
+          position: { lat: target.lat, lng: target.lng },
+          map: state.gmapsResultMap,
+          title: target.name,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: '#10b981',
+            fillOpacity: 1,
+            strokeColor: '#060a13',
+            strokeWeight: 3
+          }
+        });
+        state.gmapsResultLayers.push(targetMarker);
+        bounds.extend({ lat: target.lat, lng: target.lng });
+
+        if (guess) {
+          const guessMarker = new google.maps.Marker({
+            position: { lat: guess.lat, lng: guess.lng },
+            map: state.gmapsResultMap,
+            title: 'Your Guess',
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 9,
+              fillColor: '#06b6d4',
+              fillOpacity: 1,
+              strokeColor: '#060a13',
+              strokeWeight: 3
+            }
+          });
+          state.gmapsResultLayers.push(guessMarker);
+          bounds.extend({ lat: guess.lat, lng: guess.lng });
+
+          const line = new google.maps.Polyline({
+            path: [{ lat: guess.lat, lng: guess.lng }, { lat: target.lat, lng: target.lng }],
+            geodesic: true,
+            strokeColor: '#06b6d4',
+            strokeOpacity: 0.9,
+            strokeWeight: 3,
+            map: state.gmapsResultMap
+          });
+          state.gmapsResultLayers.push(line);
+
+          state.gmapsResultMap.fitBounds(bounds, 80);
+        } else {
+          state.gmapsResultMap.setCenter({ lat: target.lat, lng: target.lng });
+          state.gmapsResultMap.setZoom(5);
+        }
+      } else {
+        gmapsDiv.classList.add('hidden');
+        leafletDiv.classList.remove('hidden');
+
+        const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
+        if (!state.leafletResultMap) {
+          state.leafletResultMap = L.map('leaflet-result-map', {
+            center: [target.lat, target.lng],
+            zoom: 4
+          });
+          state.leafletResultTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
+          }).addTo(state.leafletResultMap);
+        } else {
+          if (state.leafletResultTileLayer) {
+            state.leafletResultMap.removeLayer(state.leafletResultTileLayer);
+          }
+          state.leafletResultTileLayer = L.tileLayer(source.url, {
+            attribution: source.attribution,
+            maxZoom: 18
+          }).addTo(state.leafletResultMap);
+        }
+
+        state.leafletResultLayers.forEach(layer => state.leafletResultMap.removeLayer(layer));
+        state.leafletResultLayers = [];
+
+        setTimeout(() => {
+          state.leafletResultMap.invalidateSize();
+
+          const targetIcon = L.divIcon({
+            className: 'custom-pin',
+            html: `<div style="width:24px;height:24px;background:#10b981;border:3px solid #060a13;border-radius:9999px;box-shadow:0 0 0 4px rgba(16,185,129,0.35);"></div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+
+          const tMarker = L.marker([target.lat, target.lng], { icon: targetIcon })
+            .bindPopup(`<strong>${target.name}</strong>`)
+            .addTo(state.leafletResultMap);
+          state.leafletResultLayers.push(tMarker);
+
+          if (guess) {
+            const guessIcon = L.divIcon({
+              className: 'custom-pin',
+              html: `<div style="width:20px;height:20px;background:#06b6d4;border:3px solid #060a13;border-radius:9999px;box-shadow:0 4px 12px rgba(0,0,0,0.4);"></div>`,
+              iconSize: [20, 20],
+              iconAnchor: [10, 10]
+            });
+
+            const gMarker = L.marker([guess.lat, guess.lng], { icon: guessIcon })
+              .bindPopup('Your Guess')
+              .addTo(state.leafletResultMap);
+            state.leafletResultLayers.push(gMarker);
+
+            const polyline = L.polyline(
+              [[guess.lat, guess.lng], [target.lat, target.lng]],
+              { color: '#06b6d4', weight: 3, dashArray: '8, 8' }
+            ).addTo(state.leafletResultMap);
+            state.leafletResultLayers.push(polyline);
+
+            const bounds = L.latLngBounds([[guess.lat, guess.lng], [target.lat, target.lng]]);
+            state.leafletResultMap.fitBounds(bounds, { padding: [70, 70], maxZoom: 12 });
+          } else {
+            state.leafletResultMap.setView([target.lat, target.lng], 5);
+          }
+        }, 120);
+      }
+    }
+
+    function proceedToNextRound() {
+      document.getElementById('result-screen').classList.add('hidden');
+      const lastRound = state.history[state.history.length - 1];
+
+      if (state.matchFormat === 'survival' && lastRound && lastRound.points < 3500) {
+        showFinalSummary();
+      } else if (state.totalRounds > 0 && state.currentRound >= state.totalRounds) {
+        showFinalSummary();
+      } else {
+        loadRound(state.currentRound + 1);
+      }
+    }
+
+    /**
+     * FINAL EXPEDITION SUMMARY
+     */
+    function showFinalSummary() {
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('summary-screen').classList.remove('hidden');
+
+      const roundsPlayed = state.history.length || 1;
+      const maxPossible = (state.totalRounds > 0 ? state.totalRounds : roundsPlayed) * 5000;
+      document.getElementById('summary-total-score').textContent = state.score.toLocaleString();
+      document.getElementById('summary-max-score').textContent = state.matchFormat === 'survival'
+        ? `(${Math.max(0, roundsPlayed - 1)} Streak)`
+        : `/ ${maxPossible.toLocaleString()}`;
+
+      const ratio = state.score / maxPossible;
+      let rank = 'NOVICE WANDERER';
+      if (ratio >= 0.92) rank = 'GRANDMASTER GLOBETROTTER';
+      else if (ratio >= 0.78) rank = 'MASTER CARTOGRAPHER';
+      else if (ratio >= 0.60) rank = 'SEASONED NAVIGATOR';
+      else if (ratio >= 0.35) rank = 'FIELD EXPLORER';
+      document.getElementById('summary-rank-badge').textContent = rank;
+
+      const validGuesses = state.history.filter(h => h.guessLatLng);
+      const avgDist = validGuesses.length > 0
+        ? validGuesses.reduce((acc, item) => acc + item.distanceKm, 0) / validGuesses.length
+        : 0;
+      document.getElementById('summary-avg-distance').textContent =
+        `Average distance error: ${Math.round(avgDist).toLocaleString()} km`;
+
+      const listEl = document.getElementById('summary-rounds-list');
+      listEl.innerHTML = state.history.map(item => `
+        <div class="summary-row">
+          <div class="summary-row-left">
+            <span class="summary-round-num font-mono">${item.round}</span>
+            <div style="min-width: 0;">
+              <div style="font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.locationName}</div>
+              <div style="font-size: 11.5px; color: #94a3b8;">
+                ${item.guessLatLng ? `${Math.round(item.distanceKm).toLocaleString()} km away` : 'Timed out'}
+              </div>
+            </div>
+          </div>
+          <div style="text-align: right; flex-shrink: 0;">
+            <span class="font-mono" style="font-size: 13.5px; font-weight: 900; color: #34d399;">+${item.points.toLocaleString()}</span>
+            <span style="display: block; font-size: 10px; font-weight: 700; color: #64748b;">PTS</span>
+          </div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
