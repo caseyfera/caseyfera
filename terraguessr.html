@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
 
-  <!-- Leaflet CSS & JS (Keyless interactive world guessing map & result lines) -->
+  <!-- Leaflet CSS & JS (100% Keyless interactive guessing mini-map & round result map) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
@@ -47,7 +47,7 @@
       user-select: none;
     }
 
-    /* Custom Scrollbar for Modals */
+    /* Custom Scrollbar for Modals & Lists */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -67,7 +67,7 @@
                   opacity 0.2s ease;
     }
 
-    /* Google Street View iframe crop wrapper (hides top address card so players can't read the city/street name!) */
+    /* Google Street View iframe crop wrapper (masks top address card for fair guessing) */
     .gmaps-embed-crop {
       position: absolute;
       inset: -82px 0 -44px 0;
@@ -104,7 +104,7 @@
        1. MAIN MENU / LOBBY SCREEN
   ====================================================================== -->
   <div id="lobby-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4 overflow-y-auto">
-    <!-- Decorative subtle grid background -->
+    <!-- Decorative subtle dot grid background -->
     <div class="pointer-events-none fixed inset-0 opacity-20"
          style="background-image: radial-gradient(#10b981 1px, transparent 1px); background-size: 32px 32px;"></div>
 
@@ -131,7 +131,7 @@
               <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
               <div class="text-left">
                 <div id="api-status-title" class="text-xs font-bold text-slate-200">Instant Play Ready</div>
-                <div id="api-status-sub" class="text-[11px] text-slate-400">Zero API key needed • 32 locations</div>
+                <div id="api-status-sub" class="text-[11px] text-slate-400">Zero API key needed • 64 locations</div>
               </div>
             </div>
           </div>
@@ -263,14 +263,14 @@
       </div>
 
       <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-        TerraGuessr runs out-of-the-box in <strong class="text-emerald-400">Instant Play Mode</strong> with zero API key. Adding your own Google Maps API key upgrades the game to native <code class="text-emerald-400 font-mono text-xs">StreetViewPanorama</code> (with road labels hidden) and native Google Maps guessing.
+        TerraGuessr runs out-of-the-box in <strong class="text-emerald-400">Instant Play Mode</strong> with zero API key. Adding your Google Maps API key upgrades the panorama to native <code class="text-emerald-400 font-mono text-xs">StreetViewPanorama</code> with road labels hidden, driveable outdoor road links, and WASD/Arrow walking while keeping guessing maps 100% keyless.
       </p>
 
       <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-4 text-xs text-slate-300 space-y-1.5">
         <div class="font-bold text-white">3-Step Quick Guide:</div>
         <div>1. Open <span class="text-emerald-400 font-mono">console.cloud.google.com</span> → Enable <strong class="text-white">Maps JavaScript API</strong>.</div>
-        <div>2. Go to <strong class="text-white">Credentials → Create API Key</strong>.</div>
-        <div>3. Paste it below (saved locally in your browser's <code class="font-mono text-slate-400">localStorage</code>).</div>
+        <div>2. Ensure an active Cloud Billing account is linked to the project.</div>
+        <div>3. Paste your key below (saved locally in your browser's <code class="font-mono text-slate-400">localStorage</code>).</div>
       </div>
 
       <div class="space-y-3">
@@ -310,7 +310,7 @@
         <iframe id="embed-pano-iframe" class="gmaps-embed-crop" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
 
-      <!-- API Error Diagnostic Banner (Replaces black screen / generic Oops on auth/quota issues) -->
+      <!-- API Error Diagnostic Banner -->
       <div id="sv-error-banner" class="absolute inset-0 z-20 hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
         <div class="max-w-lg w-full bg-slate-900 border border-rose-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-4">
           <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto text-2xl">
@@ -413,7 +413,7 @@
       </div>
     </div>
 
-    <!-- C. Floating Bottom-Right Interactive Guessing Map -->
+    <!-- C. Floating Bottom-Right Interactive Guessing Mini-Map (100% Keyless Leaflet) -->
     <div id="mini-map-wrapper"
          onmouseenter="expandMiniMap(true)"
          onmouseleave="expandMiniMap(false)"
@@ -451,8 +451,7 @@
         </div>
       </div>
 
-      <!-- Map Canvas Container (Holds Keyless Leaflet Map OR Native Google Map) -->
-      <!-- Map Canvas Container (Always Keyless Leaflet Map to Save Google Maps API Quota) -->
+      <!-- Keyless Leaflet Map Canvas Container -->
       <div id="guess-map-body" class="relative flex-1 w-full bg-slate-800">
         <div id="leaflet-guess-map" class="w-full h-full"></div>
       </div>
@@ -574,7 +573,7 @@
   ====================================================================== -->
   <script>
     /**
-     * CURATED GLOBAL STREET VIEW LOCATIONS POOL (64 Verified Driveable Real-World Road Coordinates)
+     * CURATED GLOBAL STREET VIEW LOCATIONS POOL (64 Real-World Road Coordinates)
      */
     const CURATED_LOCATIONS = [
       // EUROPE (18)
@@ -720,6 +719,7 @@
       // Keyboard controls: Spacebar to guess, WASD / Arrow keys to walk along connected Street View links
       window.addEventListener('keydown', (e) => {
         if (document.getElementById('game-screen').classList.contains('hidden')) return;
+        if (!document.getElementById('result-screen').classList.contains('hidden')) return;
         if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
         if (e.code === 'Space') {
@@ -798,6 +798,7 @@
       localStorage.removeItem('terraguessr_gmaps_key');
       state.googleApiKey = '';
       state.googleMapsLoaded = false;
+      state.gmapsPano = null;
       document.getElementById('input-api-key').value = '';
       const lobbyInput = document.getElementById('lobby-api-input');
       if (lobbyInput) lobbyInput.value = '';
@@ -809,8 +810,6 @@
         renderStreetView(state.currentTarget);
       }
       showToast('API key cleared — switched to Keyless Instant Play Mode');
-    }
-      showToast('API key cleared — using Instant Play Mode');
     }
 
     function saveAndLoadGoogleMaps() {
@@ -836,6 +835,7 @@
       // Remove existing script if reloading
       const existing = document.getElementById('gmaps-sdk-script');
       if (existing) existing.remove();
+      state.gmapsPano = null;
 
       window.gm_authFailure = function () {
         state.googleMapsLoaded = false;
@@ -941,7 +941,8 @@
       state.totalRounds = modeVal === 'endless' ? 0 : parseInt(modeVal, 10);
       state.movementMode = document.getElementById('select-movement').value;
       state.timerSeconds = parseInt(document.getElementById('select-timer').value, 10);
-      state.useRandomWorldCoords = state.googleMapsLoaded && document.getElementById('checkbox-random-world').checked;
+      const randomCheckbox = document.getElementById('checkbox-random-world');
+      state.useRandomWorldCoords = Boolean(state.googleMapsLoaded && randomCheckbox && randomCheckbox.checked);
 
       state.currentRound = 1;
       state.score = 0;
@@ -999,6 +1000,7 @@
     }
 
     function rerollCurrentRound() {
+      clearInterval(state.timerInterval);
       showToast('Finding a new driveable road...');
       loadRound(state.currentRound);
     }
@@ -1012,6 +1014,7 @@
     }
 
     async function loadRound(roundNumber) {
+      clearInterval(state.timerInterval);
       state.currentRound = roundNumber;
       state.guessLatLng = null;
       state.stepCount = 0;
@@ -1076,7 +1079,6 @@
       }
       let available = pool.filter(loc => !state.usedLocationKeys.has(loc._key));
       if (available.length === 0) {
-        // Only reset after every single location in this region has been played
         pool.forEach(loc => state.usedLocationKeys.delete(loc._key));
         available = pool;
       }
@@ -1090,33 +1092,36 @@
      */
     function verifyOutdoorRoadForCandidate(candidate) {
       return new Promise((resolve) => {
-        const svService = new google.maps.StreetViewService();
-        svService.getPanorama(
-          {
-            location: { lat: candidate.lat, lng: candidate.lng },
-            radius: 1500,
-            source: google.maps.StreetViewSource.OUTDOOR
-          },
-          (data, status) => {
-            if (status === 'OK' && data && data.location && data.location.latLng && data.links && data.links.length > 0) {
-              resolve({
-                ...candidate,
-                panoId: data.location.pano,
-                lat: data.location.latLng.lat(),
-                lng: data.location.latLng.lng()
-              });
-            } else if (status === 'REQUEST_DENIED') {
-              showStreetViewErrorBanner(
-                'Street View Request Denied',
-                'Ensure "Maps JavaScript API" is enabled and Billing is linked in your Google Cloud project.'
-              );
-              resolve(candidate);
-            } else {
-              // Fallback to candidate coordinates if no linked outdoor pano within 1.5km
-              resolve(candidate);
+        try {
+          const svService = new google.maps.StreetViewService();
+          svService.getPanorama(
+            {
+              location: { lat: candidate.lat, lng: candidate.lng },
+              radius: 1500,
+              source: google.maps.StreetViewSource.OUTDOOR
+            },
+            (data, status) => {
+              if (status === 'OK' && data && data.location && data.location.latLng && data.links && data.links.length > 0) {
+                resolve({
+                  ...candidate,
+                  panoId: data.location.pano,
+                  lat: data.location.latLng.lat(),
+                  lng: data.location.latLng.lng()
+                });
+              } else if (status === 'REQUEST_DENIED') {
+                showStreetViewErrorBanner(
+                  'Street View Request Denied',
+                  'Ensure "Maps JavaScript API" is enabled and Billing is linked in your Google Cloud project.'
+                );
+                resolve(candidate);
+              } else {
+                resolve(candidate);
+              }
             }
-          }
-        );
+          );
+        } catch (err) {
+          resolve(candidate);
+        }
       });
     }
 
@@ -1131,7 +1136,6 @@
       updateCompass(target.heading || 0);
 
       if (state.googleMapsLoaded && window.google && google.maps) {
-        // Native Google Maps StreetViewPanorama Mode (Driveable outdoor roads)
         embedWrapperEl.classList.add('hidden');
         embedIframeEl.src = 'about:blank';
         gmapsPanoEl.classList.remove('hidden');
@@ -1162,7 +1166,6 @@
           });
 
           state.gmapsPano.addListener('pano_changed', () => {
-            // Increment step counter whenever player walks down the road
             if (state.gmapsPano.getStatus && state.gmapsPano.getStatus() === 'OK') {
               state.stepCount++;
               const stepEl = document.getElementById('step-count-val');
@@ -1195,7 +1198,7 @@
         state.stepCount = 0;
         document.getElementById('step-count-val').textContent = '0';
       } else {
-        // Instant Play Google Street View Embed Mode (Zero API Key)
+        // Keyless Google Street View Embed Mode
         gmapsPanoEl.classList.add('hidden');
         embedWrapperEl.classList.remove('hidden');
 
@@ -1213,7 +1216,6 @@
       const pov = state.gmapsPano.getPov();
       const currentHeading = pov ? pov.heading : 0;
 
-      // Left / Right rotates camera smoothly
       if (code === 'ArrowLeft' || code === 'KeyA') {
         state.gmapsPano.setPov({ heading: (currentHeading - 18 + 360) % 360, pitch: pov.pitch || 0 });
         return;
@@ -1223,7 +1225,6 @@
         return;
       }
 
-      // Forward (W / Up) or Backward (S / Down) steps to the best-aligned road link
       const links = state.gmapsPano.getLinks();
       if (!links || links.length === 0) return;
 
@@ -1252,116 +1253,118 @@
      */
     function findRandomGoogleStreetViewLocation(regionFilter = 'world') {
       return new Promise((resolve) => {
-        const svService = new google.maps.StreetViewService();
-        const regionBoxes = {
-          europe: [
-            { minLat: 36.5, maxLat: 43.5, minLng: -9.0, maxLng: 3.0 },   // Spain & Portugal
-            { minLat: 43.0, maxLat: 50.5, minLng: -4.0, maxLng: 7.5 },   // France & Benelux
-            { minLat: 50.5, maxLat: 57.5, minLng: -5.5, maxLng: 1.5 },   // UK & Ireland
-            { minLat: 47.5, maxLat: 54.5, minLng: 6.5, maxLng: 14.5 },   // Germany & Austria
-            { minLat: 37.5, maxLat: 46.0, minLng: 7.5, maxLng: 17.5 },   // Italy
-            { minLat: 49.5, maxLat: 54.5, minLng: 14.5, maxLng: 23.5 },  // Poland & Czechia
-            { minLat: 55.5, maxLat: 64.5, minLng: 6.0, maxLng: 26.0 },   // Scandinavia & Baltics
-            { minLat: 38.0, maxLat: 46.5, minLng: 19.5, maxLng: 28.0 }   // Balkans, Greece & Romania
-          ],
-          americas: [
-            { minLat: 32.5, maxLat: 48.5, minLng: -123.5, maxLng: -104.0 }, // Western US & Rockies
-            { minLat: 26.0, maxLat: 45.0, minLng: -98.0, maxLng: -71.0 },   // Central & Eastern US
-            { minLat: 43.5, maxLat: 53.5, minLng: -122.0, maxLng: -64.0 },  // Southern Canada
-            { minLat: 17.0, maxLat: 28.5, minLng: -106.0, maxLng: -87.0 },  // Mexico
-            { minLat: -25.0, maxLat: -4.0, minLng: -55.0, maxLng: -35.5 },  // Brazil
-            { minLat: -38.0, maxLat: -23.0, minLng: -71.5, maxLng: -55.0 }, // Argentina & Chile
-            { minLat: -16.0, maxLat: 10.5, minLng: -79.0, maxLng: -67.0 }   // Colombia, Ecuador & Peru
-          ],
-          asia_oceania: [
-            { minLat: 31.5, maxLat: 43.5, minLng: 130.0, maxLng: 144.5 }, // Japan
-            { minLat: 34.5, maxLat: 38.0, minLng: 126.3, maxLng: 129.3 }, // South Korea
-            { minLat: 22.0, maxLat: 25.2, minLng: 120.1, maxLng: 121.9 }, // Taiwan
-            { minLat: 7.5, maxLat: 19.5, minLng: 98.5, maxLng: 105.0 },   // Thailand, Malaysia & Singapore
-            { minLat: -8.5, maxLat: 3.5, minLng: 98.5, maxLng: 120.0 },   // Indonesia & Philippines
-            { minLat: -38.0, maxLat: -26.5, minLng: 138.0, maxLng: 153.2 },// Eastern Australia
-            { minLat: -34.5, maxLat: -30.5, minLng: 115.0, maxLng: 118.5 },// Western Australia
-            { minLat: -46.0, maxLat: -35.5, minLng: 168.0, maxLng: 177.5 } // New Zealand
-          ],
-          africa_mideast: [
-            { minLat: -34.2, maxLat: -24.5, minLng: 18.0, maxLng: 31.5 }, // South Africa & Botswana
-            { minLat: -3.5, maxLat: 1.5, minLng: 32.0, maxLng: 39.5 },   // Kenya & Uganda
-            { minLat: 5.5, maxLat: 15.0, minLng: -17.3, maxLng: 3.5 },    // Senegal, Ghana & Nigeria
-            { minLat: 30.5, maxLat: 36.8, minLng: -9.5, maxLng: 10.5 },   // Morocco & Tunisia
-            { minLat: 24.0, maxLat: 32.8, minLng: 34.6, maxLng: 55.8 }    // Jordan, Israel & UAE
-          ]
-        };
+        try {
+          const svService = new google.maps.StreetViewService();
+          const regionBoxes = {
+            europe: [
+              { minLat: 36.5, maxLat: 43.5, minLng: -9.0, maxLng: 3.0 },
+              { minLat: 43.0, maxLat: 50.5, minLng: -4.0, maxLng: 7.5 },
+              { minLat: 50.5, maxLat: 57.5, minLng: -5.5, maxLng: 1.5 },
+              { minLat: 47.5, maxLat: 54.5, minLng: 6.5, maxLng: 14.5 },
+              { minLat: 37.5, maxLat: 46.0, minLng: 7.5, maxLng: 17.5 },
+              { minLat: 49.5, maxLat: 54.5, minLng: 14.5, maxLng: 23.5 },
+              { minLat: 55.5, maxLat: 64.5, minLng: 6.0, maxLng: 26.0 },
+              { minLat: 38.0, maxLat: 46.5, minLng: 19.5, maxLng: 28.0 }
+            ],
+            americas: [
+              { minLat: 32.5, maxLat: 48.5, minLng: -123.5, maxLng: -104.0 },
+              { minLat: 26.0, maxLat: 45.0, minLng: -98.0, maxLng: -71.0 },
+              { minLat: 43.5, maxLat: 53.5, minLng: -122.0, maxLng: -64.0 },
+              { minLat: 17.0, maxLat: 28.5, minLng: -106.0, maxLng: -87.0 },
+              { minLat: -25.0, maxLat: -4.0, minLng: -55.0, maxLng: -35.5 },
+              { minLat: -38.0, maxLat: -23.0, minLng: -71.5, maxLng: -55.0 },
+              { minLat: -16.0, maxLat: 10.5, minLng: -79.0, maxLng: -67.0 }
+            ],
+            asia_oceania: [
+              { minLat: 31.5, maxLat: 43.5, minLng: 130.0, maxLng: 144.5 },
+              { minLat: 34.5, maxLat: 38.0, minLng: 126.3, maxLng: 129.3 },
+              { minLat: 22.0, maxLat: 25.2, minLng: 120.1, maxLng: 121.9 },
+              { minLat: 7.5, maxLat: 19.5, minLng: 98.5, maxLng: 105.0 },
+              { minLat: -8.5, maxLat: 3.5, minLng: 98.5, maxLng: 120.0 },
+              { minLat: -38.0, maxLat: -26.5, minLng: 138.0, maxLng: 153.2 },
+              { minLat: -34.5, maxLat: -30.5, minLng: 115.0, maxLng: 118.5 },
+              { minLat: -46.0, maxLat: -35.5, minLng: 168.0, maxLng: 177.5 }
+            ],
+            africa_mideast: [
+              { minLat: -34.2, maxLat: -24.5, minLng: 18.0, maxLng: 31.5 },
+              { minLat: -3.5, maxLat: 1.5, minLng: 32.0, maxLng: 39.5 },
+              { minLat: 5.5, maxLat: 15.0, minLng: -17.3, maxLng: 3.5 },
+              { minLat: 30.5, maxLat: 36.8, minLng: -9.5, maxLng: 10.5 },
+              { minLat: 24.0, maxLat: 32.8, minLng: 34.6, maxLng: 55.8 }
+            ]
+          };
 
-        const boxes = regionFilter === 'world'
-          ? Object.values(regionBoxes).flat()
-          : (regionBoxes[regionFilter] || Object.values(regionBoxes).flat());
+          const boxes = regionFilter === 'world'
+            ? Object.values(regionBoxes).flat()
+            : (regionBoxes[regionFilter] || Object.values(regionBoxes).flat());
 
-        let attempts = 0;
-        const maxAttempts = 15;
+          let attempts = 0;
+          const maxAttempts = 15;
 
-        function tryNext() {
-          if (attempts >= maxAttempts) {
-            resolve(null);
-            return;
-          }
-          attempts++;
-          const box = boxes[Math.floor(Math.random() * boxes.length)];
-          const randLat = box.minLat + Math.random() * (box.maxLat - box.minLat);
-          const randLng = box.minLng + Math.random() * (box.maxLng - box.minLng);
-
-          svService.getPanorama(
-            {
-              location: { lat: randLat, lng: randLng },
-              radius: 75000,
-              preference: google.maps.StreetViewPreference.NEAREST,
-              source: google.maps.StreetViewSource.OUTDOOR
-            },
-            (data, status) => {
-              // Strictly require connected road links (links.length > 0) so isolated 360 Photo Spheres are skipped!
-              if (
-                status === 'OK' &&
-                data &&
-                data.location &&
-                data.location.latLng &&
-                data.links &&
-                data.links.length > 0
-              ) {
-                const panoId = data.location.pano;
-                if (state.usedLocationKeys.has(panoId)) {
-                  tryNext();
-                  return;
-                }
-                state.usedLocationKeys.add(panoId);
-
-                const lat = data.location.latLng.lat();
-                const lng = data.location.latLng.lng();
-                const desc = data.location.description || data.location.shortDescription || `Coordinates (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
-                // Align initial camera heading directly down the road!
-                const roadHeading = data.links[0].heading ?? Math.floor(Math.random() * 360);
-
-                resolve({
-                  name: desc,
-                  region: regionFilter,
-                  panoId,
-                  lat,
-                  lng,
-                  heading: roadHeading,
-                  trivia: `Snapped onto a continuous Google Street View car road (${data.links.length} connected road directions) at ${lat.toFixed(4)}°, ${lng.toFixed(4)}°.`
-                });
-              } else if (status === 'REQUEST_DENIED') {
-                showStreetViewErrorBanner(
-                  'Street View Request Denied',
-                  'Google Cloud denied the Street View request. Verify Maps JavaScript API is enabled and Billing is active.'
-                );
-                resolve(null);
-              } else {
-                tryNext();
-              }
+          function tryNext() {
+            if (attempts >= maxAttempts) {
+              resolve(null);
+              return;
             }
-          );
-        }
+            attempts++;
+            const box = boxes[Math.floor(Math.random() * boxes.length)];
+            const randLat = box.minLat + Math.random() * (box.maxLat - box.minLat);
+            const randLng = box.minLng + Math.random() * (box.maxLng - box.minLng);
 
-        tryNext();
+            svService.getPanorama(
+              {
+                location: { lat: randLat, lng: randLng },
+                radius: 75000,
+                preference: google.maps.StreetViewPreference.NEAREST,
+                source: google.maps.StreetViewSource.OUTDOOR
+              },
+              (data, status) => {
+                if (
+                  status === 'OK' &&
+                  data &&
+                  data.location &&
+                  data.location.latLng &&
+                  data.links &&
+                  data.links.length > 0
+                ) {
+                  const panoId = data.location.pano;
+                  if (state.usedLocationKeys.has(panoId)) {
+                    tryNext();
+                    return;
+                  }
+                  state.usedLocationKeys.add(panoId);
+
+                  const lat = data.location.latLng.lat();
+                  const lng = data.location.latLng.lng();
+                  const desc = data.location.description || data.location.shortDescription || `Coordinates (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                  const roadHeading = data.links[0].heading ?? Math.floor(Math.random() * 360);
+
+                  resolve({
+                    name: desc,
+                    region: regionFilter,
+                    panoId,
+                    lat,
+                    lng,
+                    heading: roadHeading,
+                    trivia: `Snapped onto a continuous Google Street View car road (${data.links.length} connected road directions) at ${lat.toFixed(4)}°, ${lng.toFixed(4)}°.`
+                  });
+                } else if (status === 'REQUEST_DENIED') {
+                  showStreetViewErrorBanner(
+                    'Street View Request Denied',
+                    'Google Cloud denied the Street View request. Verify Maps JavaScript API is enabled and Billing is active.'
+                  );
+                  resolve(null);
+                } else {
+                  tryNext();
+                }
+              }
+            );
+          }
+
+          tryNext();
+        } catch (err) {
+          resolve(null);
+        }
       });
     }
 
@@ -1384,33 +1387,15 @@
     }
 
     /**
-     * INTERACTIVE GUESSING MINI-MAP (100% Keyless Esri / OSM / Satellite Leaflet)
+     * ROUND COUNTDOWN TIMER
      */
-    function initGuessingMap() {
-      const leafletDiv = document.getElementById('leaflet-guess-map');
-      leafletDiv.classList.remove('hidden');
-
-      if (!state.leafletGuessMap) {
-        state.leafletGuessMap = L.map('leaflet-guess-map', {
-          center: [20, 0],
-          zoom: 2,
-          worldCopyJump: true,
-          zoomControl: true
-        });
-
-        const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
-        state.leafletGuessTileLayer = L.tileLayer(source.url, {
-          attribution: source.attribution,
-          maxZoom: 18
-        }).addTo(state.leafletGuessMap);
-
-        state.leafletGuessMap.on('click', (e) => {
-          const wrapped = e.latlng.wrap();
-          placeGuessPin(wrapped.lat, wrapped.lng);
-        });
+    function startRoundTimer() {
+      clearInterval(state.timerInterval);
+      const timerBox = document.getElementById('hud-timer-box');
+      if (!state.timerSeconds || state.timerSeconds <= 0) {
+        timerBox.classList.add('hidden');
+        return;
       }
-      setTimeout(() => state.leafletGuessMap.invalidateSize(), 150);
-    }
 
       timerBox.classList.remove('hidden');
       state.timeRemaining = state.timerSeconds;
@@ -1443,55 +1428,32 @@
     }
 
     /**
-     * INTERACTIVE GUESSING MINI-MAP (Keyless Esri/OSM/Satellite Leaflet OR Native Google Maps)
+     * INTERACTIVE GUESSING MINI-MAP (100% Keyless Esri / OSM / Satellite Leaflet)
      */
     function initGuessingMap() {
       const leafletDiv = document.getElementById('leaflet-guess-map');
-      const gmapsDiv = document.getElementById('gmaps-guess-map');
+      leafletDiv.classList.remove('hidden');
 
-      if (state.googleMapsLoaded && window.google && google.maps) {
-        leafletDiv.classList.add('hidden');
-        gmapsDiv.classList.remove('hidden');
+      if (!state.leafletGuessMap) {
+        state.leafletGuessMap = L.map('leaflet-guess-map', {
+          center: [20, 0],
+          zoom: 2,
+          worldCopyJump: true,
+          zoomControl: true
+        });
 
-        if (!state.gmapsGuessMap) {
-          state.gmapsGuessMap = new google.maps.Map(gmapsDiv, {
-            center: { lat: 20, lng: 0 },
-            zoom: 2,
-            disableDefaultUI: true,
-            zoomControl: true,
-            clickableIcons: false,
-            gestureHandling: 'greedy'
-          });
+        const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
+        state.leafletGuessTileLayer = L.tileLayer(source.url, {
+          attribution: source.attribution,
+          maxZoom: 18
+        }).addTo(state.leafletGuessMap);
 
-          state.gmapsGuessMap.addListener('click', (e) => {
-            placeGuessPin(e.latLng.lat(), e.latLng.lng());
-          });
-        }
-      } else {
-        gmapsDiv.classList.add('hidden');
-        leafletDiv.classList.remove('hidden');
-
-        if (!state.leafletGuessMap) {
-          state.leafletGuessMap = L.map('leaflet-guess-map', {
-            center: [20, 0],
-            zoom: 2,
-            worldCopyJump: true,
-            zoomControl: true
-          });
-
-          const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
-          state.leafletGuessTileLayer = L.tileLayer(source.url, {
-            attribution: source.attribution,
-            maxZoom: 18
-          }).addTo(state.leafletGuessMap);
-
-          state.leafletGuessMap.on('click', (e) => {
-            const wrapped = e.latlng.wrap();
-            placeGuessPin(wrapped.lat, wrapped.lng);
-          });
-        }
-        setTimeout(() => state.leafletGuessMap.invalidateSize(), 150);
+        state.leafletGuessMap.on('click', (e) => {
+          const wrapped = e.latlng.wrap();
+          placeGuessPin(wrapped.lat, wrapped.lng);
+        });
       }
+      setTimeout(() => state.leafletGuessMap.invalidateSize(), 150);
     }
 
     function setLeafletTileLayer(styleKey) {
@@ -1499,7 +1461,6 @@
       if (!source) return;
       state.activeTileStyle = styleKey;
 
-      // Update switcher button styles
       ['esri', 'osm', 'satellite'].forEach(key => {
         const btn = document.getElementById(`tile-btn-${key}`);
         if (!btn) return;
@@ -1551,7 +1512,6 @@
         }
       }
 
-      // Enable Guess Button
       const btn = document.getElementById('btn-submit-guess');
       btn.disabled = false;
       btn.textContent = 'GUESS LOCATION';
@@ -1625,7 +1585,7 @@
      * HAVERSINE DISTANCE & GEOGUESSR SCORING FORMULA
      */
     function calculateHaversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371; // Earth radius in km
+      const R = 6371;
       const toRad = (deg) => (deg * Math.PI) / 180;
       const dLat = toRad(lat2 - lat1);
       const dLon = toRad(lon2 - lon1);
@@ -1650,9 +1610,11 @@
       clearInterval(state.timerInterval);
 
       const target = state.currentTarget;
+      if (!target) return;
+
       let distanceKm = 0;
       let points = 0;
-      let guess = state.guessLatLng;
+      const guess = state.guessLatLng;
 
       if (!guess && timedOut) {
         distanceKm = 20000;
@@ -1674,7 +1636,6 @@
         points
       });
 
-      // Populate Result Screen UI
       document.getElementById('res-round-num').textContent = state.currentRound;
       document.getElementById('res-location-name').textContent = target.name;
       document.getElementById('res-location-trivia').textContent = target.trivia || '';
@@ -1694,7 +1655,6 @@
       bar.style.width = '0%';
       setTimeout(() => { bar.style.width = `${pct}%`; }, 80);
 
-      // Configure Next Round button text
       const nextBtn = document.getElementById('btn-next-round');
       if (state.totalRounds > 0 && state.currentRound >= state.totalRounds) {
         nextBtn.textContent = 'VIEW FINAL SUMMARY →';
@@ -1702,7 +1662,6 @@
         nextBtn.textContent = 'NEXT ROUND →';
       }
 
-      // Show Result Overlay
       const resultScreen = document.getElementById('result-screen');
       resultScreen.classList.remove('hidden');
       resultScreen.classList.add('flex');
@@ -1779,130 +1738,6 @@
       }, 120);
     }
 
-        state.gmapsResultLayers.forEach(layer => layer.setMap(null));
-        state.gmapsResultLayers = [];
-
-        const bounds = new google.maps.LatLngBounds();
-
-        const targetMarker = new google.maps.Marker({
-          position: { lat: target.lat, lng: target.lng },
-          map: state.gmapsResultMap,
-          title: target.name,
-          icon: {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 10,
-            fillColor: '#10b981',
-            fillOpacity: 1,
-            strokeColor: '#060a13',
-            strokeWeight: 3
-          }
-        });
-        state.gmapsResultLayers.push(targetMarker);
-        bounds.extend({ lat: target.lat, lng: target.lng });
-
-        if (guess) {
-          const guessMarker = new google.maps.Marker({
-            position: { lat: guess.lat, lng: guess.lng },
-            map: state.gmapsResultMap,
-            title: 'Your Guess',
-            icon: {
-              path: google.maps.SymbolPath.CIRCLE,
-              scale: 9,
-              fillColor: '#06b6d4',
-              fillOpacity: 1,
-              strokeColor: '#060a13',
-              strokeWeight: 3
-            }
-          });
-          state.gmapsResultLayers.push(guessMarker);
-          bounds.extend({ lat: guess.lat, lng: guess.lng });
-
-          const line = new google.maps.Polyline({
-            path: [{ lat: guess.lat, lng: guess.lng }, { lat: target.lat, lng: target.lng }],
-            geodesic: true,
-            strokeColor: '#06b6d4',
-            strokeOpacity: 0.9,
-            strokeWeight: 3,
-            map: state.gmapsResultMap
-          });
-          state.gmapsResultLayers.push(line);
-
-          state.gmapsResultMap.fitBounds(bounds, 80);
-        } else {
-          state.gmapsResultMap.setCenter({ lat: target.lat, lng: target.lng });
-          state.gmapsResultMap.setZoom(5);
-        }
-
-      } else {
-        gmapsDiv.classList.add('hidden');
-        leafletDiv.classList.remove('hidden');
-
-        const source = LEAFLET_TILE_SOURCES[state.activeTileStyle] || LEAFLET_TILE_SOURCES.esri;
-        if (!state.leafletResultMap) {
-          state.leafletResultMap = L.map('leaflet-result-map', {
-            center: [target.lat, target.lng],
-            zoom: 4
-          });
-          state.leafletResultTileLayer = L.tileLayer(source.url, {
-            attribution: source.attribution,
-            maxZoom: 18
-          }).addTo(state.leafletResultMap);
-        } else {
-          if (state.leafletResultTileLayer) {
-            state.leafletResultMap.removeLayer(state.leafletResultTileLayer);
-          }
-          state.leafletResultTileLayer = L.tileLayer(source.url, {
-            attribution: source.attribution,
-            maxZoom: 18
-          }).addTo(state.leafletResultMap);
-        }
-
-        state.leafletResultLayers.forEach(layer => state.leafletResultMap.removeLayer(layer));
-        state.leafletResultLayers = [];
-
-        setTimeout(() => {
-          state.leafletResultMap.invalidateSize();
-
-          const targetIcon = L.divIcon({
-            className: 'custom-pin',
-            html: `<div style="width:24px;height:24px;background:#10b981;border:3px solid #060a13;border-radius:9999px;box-shadow:0 0 0 4px rgba(16,185,129,0.35);"></div>`,
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
-          });
-
-          const tMarker = L.marker([target.lat, target.lng], { icon: targetIcon })
-            .bindPopup(`<strong>${target.name}</strong>`)
-            .addTo(state.leafletResultMap);
-          state.leafletResultLayers.push(tMarker);
-
-          if (guess) {
-            const guessIcon = L.divIcon({
-              className: 'custom-pin',
-              html: `<div style="width:20px;height:20px;background:#06b6d4;border:3px solid #060a13;border-radius:9999px;box-shadow:0 4px 12px rgba(0,0,0,0.4);"></div>`,
-              iconSize: [20, 20],
-              iconAnchor: [10, 10]
-            });
-
-            const gMarker = L.marker([guess.lat, guess.lng], { icon: guessIcon })
-              .bindPopup('Your Guess')
-              .addTo(state.leafletResultMap);
-            state.leafletResultLayers.push(gMarker);
-
-            const polyline = L.polyline(
-              [[guess.lat, guess.lng], [target.lat, target.lng]],
-              { color: '#06b6d4', weight: 3, dashArray: '8, 8' }
-            ).addTo(state.leafletResultMap);
-            state.leafletResultLayers.push(polyline);
-
-            const bounds = L.latLngBounds([[guess.lat, guess.lng], [target.lat, target.lng]]);
-            state.leafletResultMap.fitBounds(bounds, { padding: [70, 70], maxZoom: 12 });
-          } else {
-            state.leafletResultMap.setView([target.lat, target.lng], 5);
-          }
-        }, 120);
-      }
-    }
-
     function proceedToNextRound() {
       const resultScreen = document.getElementById('result-screen');
       resultScreen.classList.add('hidden');
@@ -1919,6 +1754,7 @@
      * FINAL EXPEDITION SUMMARY
      */
     function showFinalSummary() {
+      clearInterval(state.timerInterval);
       document.getElementById('game-screen').classList.add('hidden');
       const summaryScreen = document.getElementById('summary-screen');
       summaryScreen.classList.remove('hidden');
@@ -1928,8 +1764,7 @@
       document.getElementById('summary-total-score').textContent = state.score.toLocaleString();
       document.getElementById('summary-max-score').textContent = `/ ${maxPossible.toLocaleString()}`;
 
-      // Rank Badge Calculation
-      const ratio = state.score / maxPossible;
+      const ratio = maxPossible > 0 ? state.score / maxPossible : 0;
       let rank = 'NOVICE WANDERER';
       if (ratio >= 0.92) rank = 'GRANDMASTER GLOBETROTTER';
       else if (ratio >= 0.78) rank = 'MASTER CARTOGRAPHER';
@@ -1937,7 +1772,6 @@
       else if (ratio >= 0.35) rank = 'FIELD EXPLORER';
       document.getElementById('summary-rank-badge').textContent = rank;
 
-      // Average Distance
       const validGuesses = state.history.filter(h => h.guessLatLng);
       const avgDist = validGuesses.length > 0
         ? validGuesses.reduce((acc, item) => acc + item.distanceKm, 0) / validGuesses.length
@@ -1945,7 +1779,6 @@
       document.getElementById('summary-avg-distance').textContent =
         `Average distance error: ${Math.round(avgDist).toLocaleString()} km`;
 
-      // Round Breakdown List
       const listEl = document.getElementById('summary-rounds-list');
       listEl.innerHTML = state.history.map(item => `
         <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
