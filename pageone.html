@@ -2915,6 +2915,9 @@
       let prevType = 'scene';
       let sawBlankLine = true;
 
+      const stripFountainPrefix = (str) =>
+        String(str || '').replace(/^(?:!+|\.+(?!\.)|>+|@+|~+)\s*/, '').trim();
+
       for (let i = 0; i < rawLines.length; i++) {
         const rawLine = rawLines[i];
         const line = rawLine.trim();
@@ -2936,8 +2939,12 @@
         }
 
         // 1. Fountain Forced Action (!) — e.g., "!Two detectives..." or standalone "!" spacer
+        if (/^!+$/.test(line)) {
+          sawBlankLine = true;
+          continue;
+        }
         if (line.startsWith('!')) {
-          const actionText = line.slice(1).trim();
+          const actionText = stripFountainPrefix(line);
           if (actionText) {
             blocks.push({ id: makeBlockId(), type: 'action', text: actionText });
             prevType = 'action';
@@ -2948,7 +2955,7 @@
 
         // 2. Fountain Forced Scene Heading (.) — e.g., ".INT. INTERROGATION ROOM" or ".SUSPECTS IMAGINATION"
         if (line.startsWith('.') && !line.startsWith('..')) {
-          const cleanScene = line.slice(1).trim();
+          const cleanScene = stripFountainPrefix(line);
           if (cleanScene) {
             blocks.push({ id: makeBlockId(), type: 'scene', text: cleanScene.toUpperCase() });
             prevType = 'scene';
@@ -2967,7 +2974,7 @@
 
         // 4. Fountain Forced Transition (>) or Standard Transition (CUT TO:, FADE IN:, etc.)
         if ((line.startsWith('>') && !line.endsWith('<')) || /^(CUT TO:|SMASH CUT TO:|MATCH CUT TO:|DISSOLVE TO:|FADE IN:|FADE OUT\.|TIME CUT:)$/i.test(line)) {
-          const cleanTrans = line.replace(/^>\s*/, '').trim();
+          const cleanTrans = stripFountainPrefix(line);
           if (cleanTrans) {
             blocks.push({ id: makeBlockId(), type: 'transition', text: cleanTrans.toUpperCase() });
             prevType = 'transition';
@@ -2978,7 +2985,7 @@
 
         // 5. Fountain Forced Character (@)
         if (line.startsWith('@')) {
-          const cleanChar = line.slice(1).trim();
+          const cleanChar = stripFountainPrefix(line);
           if (cleanChar) {
             blocks.push({ id: makeBlockId(), type: 'character', text: cleanChar.toUpperCase() });
             prevType = 'character';
@@ -2989,7 +2996,7 @@
 
         // 6. Fountain Lyrics (~)
         if (line.startsWith('~')) {
-          const cleanLyric = line.slice(1).trim();
+          const cleanLyric = stripFountainPrefix(line);
           if (cleanLyric) {
             blocks.push({ id: makeBlockId(), type: 'dialogue', text: cleanLyric });
             prevType = 'dialogue';
@@ -3346,7 +3353,7 @@
       // Sanitize any stray leading Fountain syntax markers (!, ., >, @, ~) so TTS never reads them
       let raw = (block.text || '')
         .trim()
-        .replace(/^[!.>@~]+\s*/, '')
+        .replace(/^(?:!+|\.+(?!\.)|>+|@+|~+)\s*/, '')
         .trim();
       if (!raw) return '';
 
