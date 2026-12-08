@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ScriptForge Studio — Professional Screenplay Editor</title>
+  <title>PageOne — Screenplay Studio</title>
   <!-- Google Fonts: Courier Prime (Industry Standard Screenplay Font) & Inter for UI -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -378,7 +378,10 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/>
           </svg>
         </div>
-        <span class="font-bold tracking-tight text-sm hidden sm:inline">ScriptForge</span>
+        <div class="hidden sm:flex flex-col leading-none">
+          <span class="font-bold tracking-tight text-sm">PageOne</span>
+          <span class="text-[9px] font-semibold tracking-widest uppercase text-amber-500/90 mt-0.5">Screenplay Studio</span>
+        </div>
       </div>
 
       <div class="h-5 w-px bg-slate-200 dark:bg-studio-700"></div>
@@ -451,7 +454,7 @@
             <span class="text-[10px] opacity-60">.txt</span>
           </button>
           <button data-export="json" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 flex items-center justify-between">
-            <span>ScriptForge Backup</span>
+            <span>PageOne Backup</span>
             <span class="text-[10px] opacity-60">.json</span>
           </button>
           <div class="my-1 border-t border-slate-200 dark:border-studio-700"></div>
@@ -679,7 +682,7 @@
        ======================================================================== -->
   <script>
     /**
-     * ScriptForge Studio — Core Screenplay Engine
+     * PageOne — Screenplay Studio Core Engine
      * Implements standard WGA / Hollywood formatting rules, pagination (~54 lines/page),
      * smart Enter/Tab transitions, live autocomplete, Fountain parser/exporter, and stats.
      */
@@ -831,7 +834,7 @@
 
     function loadFromStorage() {
       try {
-        const raw = localStorage.getItem('scriptforge_studio_v1');
+        const raw = localStorage.getItem('pageone_studio_v1') || localStorage.getItem('scriptforge_studio_v1');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
@@ -853,7 +856,7 @@
       clearTimeout(saveTimeout);
       saveTimeout = setTimeout(() => {
         try {
-          localStorage.setItem('scriptforge_studio_v1', JSON.stringify({
+          localStorage.setItem('pageone_studio_v1', JSON.stringify({
             projects: state.projects,
             activeProjectId: state.activeProjectId
           }));
@@ -1773,7 +1776,7 @@
             showToast('Exported formatted plain text (.txt)');
           } else if (fmt === 'json') {
             downloadFile(`${slug}.json`, JSON.stringify(proj, null, 2), 'application/json');
-            showToast('Exported ScriptForge JSON backup.');
+            showToast('Exported PageOne JSON backup.');
           }
         };
       });
