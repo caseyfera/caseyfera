@@ -3049,60 +3049,144 @@
     // FOUNTAIN / TEXT / JSON IMPORT & EXPORT + DIRECT DOWNLOAD
     // =========================================================================
     function parseTextToBlocks(text) {
-      const rawLines = text.split(/\r?\n/);
+      // Strip Fountain boneyard comments /* ... */ and inline notes [[ ... ]]
+      const cleanedText = String(text || '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\[\[[\s\S]*?\]\]/g, '');
+
+      const rawLines = cleanedText.split(/\r?\n/);
       const blocks = [];
       let prevType = 'scene';
+      let sawBlankLine = true;
 
       for (let i = 0; i < rawLines.length; i++) {
-        const line = rawLines[i].trim();
-        if (!line) continue;
+        const rawLine = rawLines[i];
+        const line = rawLine.trim();
 
-        if (line.startsWith('#') && !line.startsWith('##')) continue;
-
-        if (/^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)/i.test(line)) {
-          blocks.push({ id: makeBlockId(), type: 'scene', text: line.toUpperCase() });
-          prevType = 'scene';
+        if (!line) {
+          sawBlankLine = true;
           continue;
         }
 
-        if (line.startsWith('.')) {
-          const clean = line.slice(1).trim();
-          if (clean) {
-            blocks.push({ id: makeBlockId(), type: 'scene', text: clean.toUpperCase() });
+        // Skip Fountain section headers (#) and synopses (=)
+        if (line.startsWith('#') || (line.startsWith('=') && !/^={3,}$/.test(line))) {
+          continue;
+        }
+
+        // Skip Fountain page breaks (===)
+        if (/^={3,}$/.test(line)) {
+          sawBlankLine = true;
+          continue;
+        }
+
+        // 1. Fountain Forced Action (!) — e.g., "!Two detectives..." or standalone "!" spacer
+        if (line.startsWith('!')) {
+          const actionText = line.slice(1).trim();
+          if (actionText) {
+            blocks.push({ id: makeBlockId(), type: 'action', text: actionText });
+            prevType = 'action';
+          }
+          sawBlankLine = false;
+          continue;
+        }
+
+        // 2. Fountain Forced Scene Heading (.) — e.g., ".INT. INTERROGATION ROOM" or ".SUSPECTS IMAGINATION"
+        if (line.startsWith('.') && !line.startsWith('..')) {
+          const cleanScene = line.slice(1).trim();
+          if (cleanScene) {
+            blocks.push({ id: makeBlockId(), type: 'scene', text: cleanScene.toUpperCase() });
             prevType = 'scene';
+            sawBlankLine = false;
             continue;
           }
         }
 
-        if (/^(CUT TO:|SMASH CUT TO:|MATCH CUT TO:|DISSOLVE TO:|FADE IN:|FADE OUT\.|TIME CUT:)$/i.test(line) || line.startsWith('>')) {
-          const clean = line.replace(/^>\s*/, '').trim();
-          blocks.push({ id: makeBlockId(), type: 'transition', text: clean.toUpperCase() });
-          prevType = 'transition';
+        // 3. Standard Scene Heading (INT., EXT., INT./EXT., I/E.)
+        if (/^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)/i.test(line)) {
+          blocks.push({ id: makeBlockId(), type: 'scene', text: line.toUpperCase() });
+          prevType = 'scene';
+          sawBlankLine = false;
           continue;
         }
 
+        // 4. Fountain Forced Transition (>) or Standard Transition (CUT TO:, FADE IN:, etc.)
+        if ((line.startsWith('>') && !line.endsWith('<')) || /^(CUT TO:|SMASH CUT TO:|MATCH CUT TO:|DISSOLVE TO:|FADE IN:|FADE OUT\.|TIME CUT:)$/i.test(line)) {
+          const cleanTrans = line.replace(/^>\s*/, '').trim();
+          if (cleanTrans) {
+            blocks.push({ id: makeBlockId(), type: 'transition', text: cleanTrans.toUpperCase() });
+            prevType = 'transition';
+            sawBlankLine = false;
+          }
+          continue;
+        }
+
+        // 5. Fountain Forced Character (@)
+        if (line.startsWith('@')) {
+          const cleanChar = line.slice(1).trim();
+          if (cleanChar) {
+            blocks.push({ id: makeBlockId(), type: 'character', text: cleanChar.toUpperCase() });
+            prevType = 'character';
+            sawBlankLine = false;
+          }
+          continue;
+        }
+
+        // 6. Fountain Lyrics (~)
+        if (line.startsWith('~')) {
+          const cleanLyric = line.slice(1).trim();
+          if (cleanLyric) {
+            blocks.push({ id: makeBlockId(), type: 'dialogue', text: cleanLyric });
+            prevType = 'dialogue';
+            sawBlankLine = false;
+          }
+          continue;
+        }
+
+        // 7. Parenthetical inside dialogue block
         if (line.startsWith('(') && line.endsWith(')') && (prevType === 'character' || prevType === 'dialogue' || prevType === 'parenthetical')) {
           blocks.push({ id: makeBlockId(), type: 'parenthetical', text: line });
           prevType = 'parenthetical';
+          sawBlankLine = false;
           continue;
         }
 
+        // 8. Character Cue (ALL CAPS followed by non-empty dialogue/parenthetical line)
         const isAllCaps = line === line.toUpperCase() && /[A-Z]/.test(line);
-        const nextNonEmpty = rawLines.slice(i + 1).find(l => l.trim().length > 0);
-        if (isAllCaps && line.length <= 42 && !line.endsWith(':') && nextNonEmpty && (prevType === 'action' || prevType === 'scene' || prevType === 'dialogue' || prevType === 'transition')) {
+        const leadingSpaces = (rawLine.match(/^(\s*)/)?.[1] || '').length;
+        const nextLineRaw = rawLines.slice(i + 1).find(l => l.trim().length > 0);
+        const nextLineTrimmed = nextLineRaw ? nextLineRaw.trim() : '';
+        const nextIsDialogueCandidate =
+          Boolean(nextLineTrimmed) &&
+          !nextLineTrimmed.startsWith('!') &&
+          !nextLineTrimmed.startsWith('.') &&
+          !nextLineTrimmed.startsWith('>') &&
+          !/^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)/i.test(nextLineTrimmed);
+
+        if (
+          isAllCaps &&
+          line.length <= 45 &&
+          !line.endsWith(':') &&
+          nextIsDialogueCandidate &&
+          (sawBlankLine || leadingSpaces >= 10 || prevType === 'action' || prevType === 'scene' || prevType === 'dialogue' || prevType === 'transition')
+        ) {
           blocks.push({ id: makeBlockId(), type: 'character', text: line });
           prevType = 'character';
+          sawBlankLine = false;
           continue;
         }
 
-        if (prevType === 'character' || prevType === 'parenthetical' || prevType === 'dialogue') {
+        // 9. Dialogue (immediately following Character, Parenthetical, or continuing Dialogue without blank line)
+        if (!sawBlankLine && (prevType === 'character' || prevType === 'parenthetical' || prevType === 'dialogue')) {
           blocks.push({ id: makeBlockId(), type: 'dialogue', text: line });
           prevType = 'dialogue';
+          sawBlankLine = false;
           continue;
         }
 
+        // 10. Default: Action / Description
         blocks.push({ id: makeBlockId(), type: 'action', text: line });
         prevType = 'action';
+        sawBlankLine = false;
       }
 
       return blocks;
@@ -3207,12 +3291,18 @@
         const t = (b.text || '').trim();
         if (!t) return;
         switch (b.type) {
-          case 'scene':
-            lines.push(t.toUpperCase(), '');
+          case 'scene': {
+            const upperScene = t.toUpperCase();
+            const hasStandardPrefix = /^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)/i.test(upperScene);
+            lines.push(hasStandardPrefix ? upperScene : `.${upperScene}`, '');
             break;
-          case 'action':
-            lines.push(t, '');
+          }
+          case 'action': {
+            // Only prefix with ! if an ALL-CAPS action line could be misread as a Character cue
+            const isAllCaps = t === t.toUpperCase() && /[A-Z]/.test(t);
+            lines.push(isAllCaps ? `!${t}` : t, '');
             break;
+          }
           case 'character':
             lines.push(t.toUpperCase());
             break;
@@ -3397,7 +3487,11 @@
     function formatSpokenText(blocks, index) {
       const block = blocks[index];
       if (!block) return '';
-      let raw = (block.text || '').trim();
+      // Sanitize any stray leading Fountain syntax markers (!, ., >, @, ~) so TTS never reads them
+      let raw = (block.text || '')
+        .trim()
+        .replace(/^[!.>@~]+\s*/, '')
+        .trim();
       if (!raw) return '';
 
       if (state.tts.mode === 'dialogue-action') {
