@@ -628,6 +628,182 @@
   </div>
 
   <!-- ========================================================================
+       MAIN STUDIO WORKSPACE: SCENE NAVIGATOR + 8.5"x11" PAPER CANVAS + STATS
+       ======================================================================== -->
+  <div id="workspace-container" class="flex-1 flex min-h-0 overflow-hidden relative">
+
+    <!-- LEFT SIDEBAR: SCENE NAVIGATOR -->
+    <aside id="left-sidebar" class="no-print w-64 bg-white dark:bg-studio-900 border-r border-slate-200 dark:border-studio-800 flex flex-col shrink-0 z-10">
+      <div class="p-3 border-b border-slate-200 dark:border-studio-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Scenes</span>
+          <span id="scene-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">0</span>
+        </div>
+        <button id="btn-add-scene" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-studio-950 transition">
+          + Scene
+        </button>
+      </div>
+      <div class="p-2 border-b border-slate-200 dark:border-studio-800">
+        <input id="scene-filter-input" type="text" placeholder="Filter scenes..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 text-xs focus:outline-none focus:border-amber-500" />
+      </div>
+      <div id="scene-list" class="flex-1 overflow-y-auto p-2 space-y-1 text-xs">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+    <!-- CENTER: SCROLLABLE 8.5" x 11" SCREENPLAY PAPER STAGE -->
+    <main id="editor-scroll-area" class="flex-1 overflow-y-auto overflow-x-auto bg-slate-200/80 dark:bg-studio-950 p-4 sm:p-8 select-text">
+      <div id="pages-wrapper" class="origin-top mx-auto pb-16">
+        <!-- 8.5" x 11" Screenplay Sheets Rendered Here -->
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: SCRIPT ANALYTICS, CAST & LOCATIONS -->
+    <aside id="right-sidebar" class="no-print hidden xl:flex w-72 bg-white dark:bg-studio-900 border-l border-slate-200 dark:border-studio-800 flex-col shrink-0 z-10 overflow-y-auto">
+      <div class="p-3 border-b border-slate-200 dark:border-studio-800">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Script Breakdown</h3>
+      </div>
+
+      <!-- Key Metrics Grid -->
+      <div class="p-3 grid grid-cols-2 gap-2 border-b border-slate-200 dark:border-studio-800 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Pages</div>
+          <div id="stat-pages" class="text-base font-bold font-mono mt-0.5">1</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Est. Runtime</div>
+          <div class="text-base font-bold font-mono mt-0.5"><span id="stat-runtime">1</span>m</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">Total Words</div>
+          <div id="stat-words" class="text-sm font-bold font-mono mt-0.5">0</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800">
+          <div class="text-[10px] text-slate-500 dark:text-slate-400">INT / EXT</div>
+          <div id="stat-int-ext" class="text-sm font-bold font-mono mt-0.5">0 / 0</div>
+        </div>
+        <div class="col-span-2 p-2.5 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800 flex items-center justify-between">
+          <span class="text-[11px] text-slate-500 dark:text-slate-400">Action / Dialogue</span>
+          <span id="stat-ratio" class="font-mono font-semibold text-xs">50% / 50%</span>
+        </div>
+      </div>
+
+      <!-- Speaking Characters -->
+      <div class="p-3 border-b border-slate-200 dark:border-studio-800">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Characters</span>
+          <span id="char-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-studio-800">0</span>
+        </div>
+        <div id="character-stats-list" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <!-- Scene Locations -->
+      <div class="p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Locations</span>
+          <span id="loc-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-studio-800">0</span>
+        </div>
+        <div id="location-stats-list" class="space-y-1 text-xs"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ========================================================================
+       BOTTOM STATUS BAR
+       ======================================================================== -->
+  <footer class="no-print h-7 bg-white dark:bg-studio-900 border-t border-slate-200 dark:border-studio-800 px-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 shrink-0 z-20">
+    <div class="flex items-center gap-2">
+      <span class="font-semibold text-amber-600 dark:text-amber-400" id="status-current-element">Scene Heading</span>
+      <span class="hidden sm:inline">•</span>
+      <span class="hidden sm:inline" id="status-next-hint">Press Enter for Action • Tab to cycle element</span>
+    </div>
+    <div class="font-mono text-[10px]">
+      12pt Courier Prime • 1.5" L / 1.0" R Margins • 1 Page ≈ 1 Min
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       CONTEXTUAL AUTOCOMPLETE POPUP
+       ======================================================================== -->
+  <div id="autocomplete-popup" class="no-print hidden fixed z-50 w-64 rounded-xl bg-white dark:bg-studio-800 shadow-2xl border border-slate-200 dark:border-studio-700 py-1 font-script text-xs overflow-hidden"></div>
+
+  <!-- ========================================================================
+       TITLE PAGE EDITOR MODAL (WGA STANDARD)
+       ======================================================================== -->
+  <div id="modal-title-page" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-studio-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold">Title Page (WGA Standard Format)</h2>
+        <button id="close-title-modal" class="text-slate-400 hover:text-slate-200 p-1">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Screenplay Title</label>
+          <input id="tp-input-title" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script uppercase focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Credit Line</label>
+            <input id="tp-input-credit" type="text" placeholder="Written by" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Author(s)</label>
+            <input id="tp-input-author" type="text" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Source Material (Optional)</label>
+          <input id="tp-input-source" type="text" placeholder="Based on the novel by..." class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script focus:outline-none focus:border-amber-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Contact / Representation (Bottom Left)</label>
+            <textarea id="tp-input-contact" rows="3" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script focus:outline-none focus:border-amber-500"></textarea>
+          </div>
+          <div>
+            <label class="block font-medium mb-1 text-slate-500 dark:text-slate-400">Draft & Date (Bottom Right)</label>
+            <textarea id="tp-input-draft" rows="3" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script focus:outline-none focus:border-amber-500"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2 text-xs">
+        <button id="cancel-title-modal" class="px-3.5 py-2 rounded-lg bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700">Cancel</button>
+        <button id="save-title-modal" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold">Apply to Cover Page</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       KEYBOARD SHORTCUTS & FORMATTING RULES MODAL
+       ======================================================================== -->
+  <div id="modal-shortcuts" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-studio-700 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold">Hollywood Screenplay Rules & Shortcuts</h2>
+        <button id="close-shortcuts-modal" class="text-slate-400 hover:text-slate-200 p-1">✕</button>
+      </div>
+      <div class="space-y-4 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Cycle Element</span><kbd class="font-mono font-bold text-amber-500">Tab</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Smart Next Line</span><kbd class="font-mono font-bold text-amber-500">Enter</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Scene Heading</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 1</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Action</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 2</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Character</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 3</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Parenthetical</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 4</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Dialogue</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 5</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Transition / Shot</span><kbd class="font-mono font-bold text-amber-500">⌘ + 6 / 7</kbd></div>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5 text-slate-700 dark:text-slate-300">
+          <div class="font-bold text-amber-600 dark:text-amber-400">Standard Industry Layout Specs</div>
+          <p>• <strong>Paper & Font:</strong> 8.5" × 11" US Letter, 12-point Courier Prime (~54 lines per page).</p>
+          <p>• <strong>Margins:</strong> 1.5" Left (for 3-hole punch binding), 1.0" Top, Bottom, and Right.</p>
+          <p>• <strong>Auto-Detection:</strong> Start a line with <code class="font-mono">INT.</code> or <code class="font-mono">EXT.</code> for a Scene Heading, end with <code class="font-mono">TO:</code> for a Transition, or type <code class="font-mono">(</code> in Dialogue for a Parenthetical.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
        PER-CHARACTER VOICE CASTING MODAL
        ======================================================================== -->
   <div id="modal-voice-cast" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -822,6 +998,13 @@
         state.activeProjectId = SAMPLE_SCRIPT.id;
         saveToStorage();
       }
+      const active = getActiveProject();
+      if (active && (!Array.isArray(active.blocks) || active.blocks.length === 0)) {
+        active.blocks = [{ id: 'b_' + Date.now(), type: 'scene', text: 'INT. LOCATION - DAY' }];
+      }
+      if (!state.focusedBlockId && active?.blocks?.length) {
+        state.focusedBlockId = active.blocks[0].id;
+      }
       initTTSVoices();
       renderProjectSelector();
       renderAll();
@@ -829,7 +1012,16 @@
     }
 
     function getActiveProject() {
-      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+      const found = state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+      if (found) {
+        if (!found.titlePage) {
+          found.titlePage = { title: 'UNTITLED SCREENPLAY', credit: 'Written by', author: 'Screenwriter', source: '', contact: '', draft: '' };
+        }
+        if (!Array.isArray(found.blocks) || found.blocks.length === 0) {
+          found.blocks = [{ id: 'b_' + Date.now(), type: 'scene', text: 'INT. LOCATION - DAY' }];
+        }
+      }
+      return found;
     }
 
     function loadFromStorage() {
@@ -838,8 +1030,8 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
-            state.projects = parsed.projects;
-            state.activeProjectId = parsed.activeProjectId || parsed.projects[0].id;
+            state.projects = parsed.projects.filter(p => p && typeof p === 'object');
+            state.activeProjectId = parsed.activeProjectId || state.projects[0]?.id;
           }
         }
       } catch (e) {
@@ -908,6 +1100,7 @@
       if (!project) return;
 
       const wrapper = document.getElementById('pages-wrapper');
+      if (!wrapper) return;
       const activeId = state.focusedBlockId;
       const caretOffset = saveCaretOffset();
 
@@ -1636,10 +1829,27 @@
       };
 
       // New Script Modal
-      document.getElementById('btn-new-script').onclick = () => {
-        document.getElementById('new-project-title-input').value = '';
-        document.getElementById('modal-new-project').classList.remove('hidden');
-      };
+      const newScriptBtn = document.getElementById('btn-new-script');
+      if (newScriptBtn) {
+        newScriptBtn.onclick = () => {
+          const modal = document.getElementById('modal-new-project');
+          const input = document.getElementById('new-project-title-input');
+          if (modal && input) {
+            input.value = '';
+            modal.classList.remove('hidden');
+            setTimeout(() => input.focus(), 30);
+          }
+        };
+      }
+      const newTitleInput = document.getElementById('new-project-title-input');
+      if (newTitleInput) {
+        newTitleInput.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('confirm-new-project')?.click();
+          }
+        };
+      }
       document.getElementById('cancel-new-project').onclick = () => document.getElementById('modal-new-project').classList.add('hidden');
       document.getElementById('confirm-new-project').onclick = () => {
         const title = document.getElementById('new-project-title-input').value.trim().toUpperCase() || 'UNTITLED SCREENPLAY';
@@ -1653,7 +1863,7 @@
             contact: '',
             draft: 'First Draft\n' + new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
           },
-          showTitlePage: true,
+          showTitlePage: false,
           showSceneNumbers: false,
           blocks: [
             { id: 'b_' + Date.now() + '_1', type: 'scene', text: 'INT. LOCATION - DAY' },
@@ -1662,11 +1872,12 @@
         };
         state.projects.unshift(newProj);
         state.activeProjectId = newProj.id;
-        state.focusedBlockId = newProj.blocks[1].id;
+        state.focusedBlockId = newProj.blocks[0].id;
         saveToStorage();
         renderProjectSelector();
         renderAll();
         document.getElementById('modal-new-project').classList.add('hidden');
+        setCaretToEnd(newProj.blocks[0].id);
         showToast(`Created "${title}"`);
       };
 
