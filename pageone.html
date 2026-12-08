@@ -1399,6 +1399,9 @@
     // =========================================================================
     // UNDO / REDO SNAPSHOT HISTORY SYSTEM
     // =========================================================================
+    let typingDebounceTimer = null;
+    let isRestoringHistory = false;
+
     function createProjectSnapshot() {
       const proj = getActiveProject();
       if (!proj) return null;
@@ -1413,12 +1416,33 @@
       };
     }
 
+    function flushPendingTypingSnapshot() {
+      if (typingDebounceTimer) {
+        clearTimeout(typingDebounceTimer);
+        typingDebounceTimer = null;
+        pushUndoSnapshot();
+      }
+    }
+
+    function scheduleTypingSnapshot() {
+      if (isRestoringHistory) return;
+      if (typingDebounceTimer) clearTimeout(typingDebounceTimer);
+      typingDebounceTimer = setTimeout(() => {
+        typingDebounceTimer = null;
+        pushUndoSnapshot();
+      }, 450);
+    }
+
     function pushUndoSnapshot() {
+      if (isRestoringHistory) return;
       const snap = createProjectSnapshot();
       if (!snap) return;
       const top = state.history.undoStack[state.history.undoStack.length - 1];
       const serialized = JSON.stringify({ blocks: snap.blocks, titlePage: snap.titlePage });
       if (top && JSON.stringify({ blocks: top.blocks, titlePage: top.titlePage }) === serialized) {
+        // Keep cursor metadata fresh on identical top snapshot so undo returns to exact pre-delete caret
+        top.focusedBlockId = snap.focusedBlockId;
+        top.caretOffset = snap.caretOffset;
         return;
       }
       state.history.undoStack.push(snap);
@@ -1431,34 +1455,53 @@
 
     function applyHistorySnapshot(snap) {
       if (!snap) return;
-      const proj = state.projects.find(p => p.id === snap.projectId) || getActiveProject();
-      if (!proj) return;
-      state.activeProjectId = proj.id;
-      proj.blocks = JSON.parse(JSON.stringify(snap.blocks));
-      if (snap.titlePage) proj.titlePage = JSON.parse(JSON.stringify(snap.titlePage));
-      proj.showTitlePage = Boolean(snap.showTitlePage);
-      proj.showSceneNumbers = Boolean(snap.showSceneNumbers);
-      state.focusedBlockId = snap.focusedBlockId || proj.blocks[0]?.id || null;
-      saveToStorage();
-      renderProjectSelector();
-      renderAll();
-      if (state.focusedBlockId) {
-        const target = document.querySelector(`[data-id="${state.focusedBlockId}"]`);
-        if (target) {
-          target.focus();
-          restoreCaretOffset(target, snap.caretOffset || 0);
+      isRestoringHistory = true;
+      try {
+        const proj = state.projects.find(p => p.id === snap.projectId) || getActiveProject();
+        if (!proj) return;
+        state.activeProjectId = proj.id;
+        proj.blocks = JSON.parse(JSON.stringify(snap.blocks));
+        if (snap.titlePage) proj.titlePage = JSON.parse(JSON.stringify(snap.titlePage));
+        proj.showTitlePage = Boolean(snap.showTitlePage);
+        proj.showSceneNumbers = Boolean(snap.showSceneNumbers);
+        state.focusedBlockId = snap.focusedBlockId || proj.blocks[0]?.id || null;
+        saveToStorage();
+        renderProjectSelector();
+        renderAll();
+        if (state.focusedBlockId) {
+          const target = document.querySelector(`[data-id="${state.focusedBlockId}"]`);
+          if (target) {
+            target.focus();
+            restoreCaretOffset(target, snap.caretOffset || 0);
+          }
         }
+        updateUndoRedoButtons();
+      } finally {
+        isRestoringHistory = false;
       }
-      updateUndoRedoButtons();
     }
 
     function performUndo() {
+      if (typingDebounceTimer) {
+        clearTimeout(typingDebounceTimer);
+        typingDebounceTimer = null;
+      }
       if (!state.history.undoStack.length) {
         showToast('Nothing to undo');
         return;
       }
       const currentSnap = createProjectSnapshot();
-      const prevSnap = state.history.undoStack.pop();
+      let prevSnap = state.history.undoStack.pop();
+      // If top snapshot equals current state, pop one further so Undo always steps back
+      if (
+        prevSnap &&
+        currentSnap &&
+        JSON.stringify({ blocks: prevSnap.blocks, titlePage: prevSnap.titlePage }) ===
+          JSON.stringify({ blocks: currentSnap.blocks, titlePage: currentSnap.titlePage }) &&
+        state.history.undoStack.length > 0
+      ) {
+        prevSnap = state.history.undoStack.pop();
+      }
       if (currentSnap) {
         state.history.redoStack.push(currentSnap);
       }
@@ -1467,6 +1510,10 @@
     }
 
     function performRedo() {
+      if (typingDebounceTimer) {
+        clearTimeout(typingDebounceTimer);
+        typingDebounceTimer = null;
+      }
       if (!state.history.redoStack.length) {
         showToast('Nothing to redo');
         return;
@@ -1975,9 +2022,14 @@
             updateStatusBar(project, pageNumber);
           });
 
+          lineEl.addEventListener('beforeinput', (e) => handleLineBeforeInput(e, block.id));
           lineEl.addEventListener('input', (e) => handleLineInput(e, block.id));
           lineEl.addEventListener('keydown', (e) => handleLineKeyDown(e, block.id));
           lineEl.addEventListener('paste', (e) => handleLinePaste(e, block.id));
+          lineEl.addEventListener('cut', () => {
+            flushPendingTypingSnapshot();
+            pushUndoSnapshot();
+          });
 
           lineEl.addEventListener('click', (e) => {
             const errSpan = e.target.closest('.sp-spell-err');
@@ -2224,19 +2276,279 @@
     // =========================================================================
     // EDITOR INPUT, KEYBOARD SHORTCUTS & AUTOCOMPLETE
     // =========================================================================
+    const DESTRUCTIVE_INPUT_TYPES = new Set([
+      'deleteContentBackward',
+      'deleteContentForward',
+      'deleteByCut',
+      'deleteByDrag',
+      'deleteWordBackward',
+      'deleteWordForward',
+      'deleteSoftLineBackward',
+      'deleteSoftLineForward',
+      'deleteHardLineBackward',
+      'deleteHardLineForward',
+      'insertFromPaste',
+      'insertReplacementText'
+    ]);
+
+    function hasNonCollapsedSelection() {
+      const sel = window.getSelection();
+      return Boolean(sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed);
+    }
+
+    function handleLineBeforeInput(e, blockId) {
+      if (isRestoringHistory) return;
+      state.focusedBlockId = blockId;
+      const inputType = e.inputType || '';
+      const isDestructive = DESTRUCTIVE_INPUT_TYPES.has(inputType) || hasNonCollapsedSelection();
+
+      if (isDestructive) {
+        if (typingDebounceTimer) {
+          clearTimeout(typingDebounceTimer);
+          typingDebounceTimer = null;
+        }
+        pushUndoSnapshot();
+      } else if (state.history.undoStack.length === 0) {
+        pushUndoSnapshot();
+      }
+    }
+
     function handleLineInput(e, blockId) {
+      if (isRestoringHistory) return;
       const project = getActiveProject();
       const block = project.blocks.find(b => b.id === blockId);
       if (!block) return;
 
       const el = e.target;
+      const prevText = block.text || '';
       let rawText = el.textContent;
       const upperText = rawText.toUpperCase();
+      const isDeletionInput =
+        DESTRUCTIVE_INPUT_TYPES.has(e.inputType || '') || rawText.length < prevText.length;
 
       let typeChanged = false;
 
       if (block.type === 'action' && /^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)\s/i.test(rawText)) {
+        flushPendingTypingSnapshot();
         pushUndoSnapshot();
+        block.type = 'scene';
+        typeChanged = true;
+      } else if ((block.type === 'action' || block.type === 'character') && (/^[A-Z\s]+TO:$/.test(upperText.trim()) || /^FADE (IN:|OUT\.|TO BLACK\.)$/.test(upperText.trim()))) {
+        flushPendingTypingSnapshot();
+        pushUndoSnapshot();
+        block.type = 'transition';
+        typeChanged = true;
+      } else if (block.type === 'dialogue' && rawText.startsWith('(')) {
+        flushPendingTypingSnapshot();
+        pushUndoSnapshot();
+        block.type = 'parenthetical';
+        typeChanged = true;
+      }
+
+      if (['scene', 'character', 'transition', 'shot'].includes(block.type)) {
+        block.text = rawText.toUpperCase();
+        if (el.textContent !== block.text) {
+          const offset = saveCaretOffset(el);
+          el.textContent = block.text;
+          restoreCaretOffset(el, offset);
+        }
+      } else {
+        block.text = rawText;
+      }
+
+      if (isDeletionInput) {
+        if (typingDebounceTimer) {
+          clearTimeout(typingDebounceTimer);
+          typingDebounceTimer = null;
+        }
+        // Ensure pre-deletion state was captured and keep redo stack clean
+        state.history.redoStack = [];
+        updateUndoRedoButtons();
+      } else if (!typeChanged) {
+        scheduleTypingSnapshot();
+      }
+
+      if (typeChanged) {
+        state.focusedBlockId = blockId;
+        const offset = saveCaretOffset(el);
+        saveToStorage();
+        renderAll();
+        const updatedEl = document.querySelector(`[data-id="${blockId}"]`);
+        if (updatedEl) {
+          updatedEl.focus();
+          restoreCaretOffset(updatedEl, offset);
+        }
+      } else {
+        saveToStorage();
+        renderBreakdownStats(project);
+        updateStatusBar(project);
+      }
+
+      updateAutocomplete(el, block);
+    }
+
+    function handleLineKeyDown(e, blockId) {
+      const project = getActiveProject();
+      const idx = project.blocks.findIndex(b => b.id === blockId);
+      if (idx === -1) return;
+      const block = project.blocks[idx];
+
+      // Pre-capture snapshot right before Backspace / Delete / Cut
+      if (
+        e.key === 'Backspace' ||
+        e.key === 'Delete' ||
+        ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'x')
+      ) {
+        if (typingDebounceTimer) {
+          clearTimeout(typingDebounceTimer);
+          typingDebounceTimer = null;
+        }
+        state.focusedBlockId = blockId;
+        pushUndoSnapshot();
+      }
+
+      const popup = document.getElementById('autocomplete-popup');
+      if (popup && !popup.classList.contains('hidden') && state.autocompleteItems.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          state.autocompleteIndex = (state.autocompleteIndex + 1) % state.autocompleteItems.length;
+          renderAutocompleteList();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.autocompleteIndex = (state.autocompleteIndex - 1 + state.autocompleteItems.length) % state.autocompleteItems.length;
+          renderAutocompleteList();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          applyAutocompleteItem(state.autocompleteItems[state.autocompleteIndex], block);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          hideAutocomplete();
+          return;
+        }
+      }
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        flushPendingTypingSnapshot();
+        pushUndoSnapshot();
+        const dir = e.shiftKey ? -1 : 1;
+        const nextIdx = (ELEMENT_TYPES.indexOf(block.type) + dir + ELEMENT_TYPES.length) % ELEMENT_TYPES.length;
+        setBlockType(blockId, ELEMENT_TYPES[nextIdx], true);
+        return;
+      }
+
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        hideAutocomplete();
+        flushPendingTypingSnapshot();
+        pushUndoSnapshot();
+
+        if (block.type === 'parenthetical' && block.text.trim() && !block.text.trim().endsWith(')')) {
+          block.text = block.text.trim() + ')';
+        }
+
+        if (!block.text.trim() && (block.type === 'character' || block.type === 'dialogue' || block.type === 'parenthetical')) {
+          setBlockType(blockId, 'action', true);
+          return;
+        }
+
+        const nextType = (ELEMENT_META[block.type] || ELEMENT_META.action).nextOnEnter;
+        const newBlock = {
+          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: nextType,
+          text: ''
+        };
+
+        project.blocks.splice(idx + 1, 0, newBlock);
+        state.focusedBlockId = newBlock.id;
+        saveToStorage();
+        renderAll();
+        focusBlock(newBlock.id, true);
+        return;
+      }
+
+      // Backspace at start of non-empty block merges it into previous block
+      if (e.key === 'Backspace' && block.text !== '' && idx > 0 && isCaretAtStart(e.target) && !hasNonCollapsedSelection()) {
+        e.preventDefault();
+        hideAutocomplete();
+        const prevBlock = project.blocks[idx - 1];
+        const joinOffset = (prevBlock.text || '').length;
+        prevBlock.text = (prevBlock.text || '') + block.text;
+        if (['scene', 'character', 'transition', 'shot'].includes(prevBlock.type)) {
+          prevBlock.text = prevBlock.text.toUpperCase();
+        }
+        project.blocks.splice(idx, 1);
+        state.focusedBlockId = prevBlock.id;
+        saveToStorage();
+        renderAll();
+        const prevEl = document.querySelector(`[data-id="${prevBlock.id}"]`);
+        if (prevEl) {
+          prevEl.focus();
+          restoreCaretOffset(prevEl, joinOffset);
+        }
+        return;
+      }
+
+      if (e.key === 'Backspace' && block.text === '' && project.blocks.length > 1) {
+        e.preventDefault();
+        hideAutocomplete();
+        const prevBlock = project.blocks[Math.max(0, idx - 1)];
+        project.blocks.splice(idx, 1);
+        state.focusedBlockId = prevBlock.id;
+        saveToStorage();
+        renderAll();
+        setCaretToEnd(prevBlock.id);
+        return;
+      }
+
+      // Forward Delete at end of block merges next block into current block
+      if (e.key === 'Delete' && idx < project.blocks.length - 1 && isCaretAtEnd(e.target) && !hasNonCollapsedSelection()) {
+        e.preventDefault();
+        hideAutocomplete();
+        const nextBlock = project.blocks[idx + 1];
+        const caretPos = (block.text || '').length;
+        block.text = (block.text || '') + (nextBlock.text || '');
+        if (['scene', 'character', 'transition', 'shot'].includes(block.type)) {
+          block.text = block.text.toUpperCase();
+        }
+        project.blocks.splice(idx + 1, 1);
+        state.focusedBlockId = block.id;
+        saveToStorage();
+        renderAll();
+        const currEl = document.querySelector(`[data-id="${block.id}"]`);
+        if (currEl) {
+          currEl.focus();
+          restoreCaretOffset(currEl, caretPos);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowUp' && idx > 0 && isCaretAtStart(e.target)) {
+        e.preventDefault();
+        const prevBlock = project.blocks[idx - 1];
+        setCaretToEnd(prevBlock.id);
+        return;
+      }
+
+      if (e.key === 'ArrowDown' && idx < project.blocks.length - 1 && isCaretAtEnd(e.target)) {
+        e.preventDefault();
+        const nextBlock = project.blocks[idx + 1];
+        focusBlock(nextBlock.id, false);
+      }
+    }
+
+    function handleLinePaste(e, blockId) {
+      e.preventDefault();
+      const plain = (e.clipboardData || window.clipboardData).getData('text/plain');
+      if (!plain) return;
+      flushPendingTypingSnapshot();
+      pushUndoSnapshot();
         block.type = 'scene';
         typeChanged = true;
       } else if ((block.type === 'action' || block.type === 'character') && (/^[A-Z\s]+TO:$/.test(upperText.trim()) || /^FADE (IN:|OUT\.|TO BLACK\.)$/.test(upperText.trim()))) {
@@ -3687,7 +3999,7 @@
         }
 
         const activeLine = document.activeElement?.classList?.contains('sp-line');
-        if (activeLine && !mod && !e.altKey && e.key.length === 1) {
+        if (activeLine && !mod && !e.altKey && e.key.length === 1 && state.history.undoStack.length === 0) {
           pushUndoSnapshot();
         }
 
@@ -3754,6 +4066,7 @@
       initTTSVoices();
       renderProjectSelector();
       renderAll();
+      pushUndoSnapshot();
       updateUndoRedoButtons();
       bindGlobalEvents();
     }
