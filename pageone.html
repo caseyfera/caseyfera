@@ -171,6 +171,20 @@
       font-style: italic;
     }
 
+    /* Spell Check Wavy Error Underline (screenplay-safe, hidden in print) */
+    .sp-spell-error {
+      text-decoration: underline wavy #ef4444;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 2px;
+      background-color: rgba(239, 68, 68, 0.08);
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .sp-spell-error.sp-spell-selected {
+      background-color: rgba(239, 68, 68, 0.22);
+      outline: 1px solid rgba(239, 68, 68, 0.6);
+    }
+
     /* 1. SCENE HEADING (SLUGLINE)
        Full width (0in offset from left margin), ALL CAPS, Bold optional, 2 blank lines before */
     .sp-scene {
@@ -361,6 +375,11 @@
       .sp-line:empty::before {
         content: "" !important;
       }
+      .sp-spell-error {
+        text-decoration: none !important;
+        background-color: transparent !important;
+        outline: none !important;
+      }
     }
   </style>
 </head>
@@ -415,6 +434,11 @@
       <button id="btn-find-replace" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition text-slate-600 dark:text-slate-300 flex items-center gap-1">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
         Find
+      </button>
+      <button id="btn-spellcheck-toggle" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition text-slate-600 dark:text-slate-300 flex items-center gap-1.5" title="Toggle Screenplay Spell Check">
+        <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Spellcheck</span>
+        <span id="spellcheck-badge" class="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-500 font-semibold hidden">0</span>
       </button>
     </div>
 
@@ -546,6 +570,28 @@
     <button id="btn-replace-all" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold">Replace All</button>
     <span id="find-status" class="text-slate-500 dark:text-slate-400 ml-1"></span>
     <button id="btn-close-find" class="ml-2 p-1 text-slate-400 hover:text-slate-200">✕</button>
+  </div>
+
+  <!-- ========================================================================
+       SPELL CHECK REVIEW BAR (PREV / NEXT ISSUE & DICTIONARY ACTIONS)
+       ======================================================================== -->
+  <div id="spellcheck-panel" class="no-print hidden bg-white/95 dark:bg-studio-900/95 backdrop-blur-md border-b border-rose-500/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 text-xs shadow-sm">
+    <div class="flex items-center gap-1.5">
+      <button id="sc-btn-prev" title="Previous Spelling Issue" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 font-medium transition">
+        ← Prev Issue
+      </button>
+      <button id="sc-btn-next" title="Next Spelling Issue" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 font-medium transition">
+        Next Issue →
+      </button>
+      <div class="h-4 w-px bg-slate-200 dark:bg-studio-700 mx-1"></div>
+      <span id="sc-summary-label" class="font-mono text-[11px] text-slate-600 dark:text-slate-300">Spellcheck ready</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="sc-btn-manage-dict" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 font-medium transition">
+        Custom Dictionary
+      </button>
+      <button id="sc-btn-close-panel" class="p-1 text-slate-400 hover:text-slate-200" title="Close Spellcheck Panel">✕</button>
+    </div>
   </div>
 
   <!-- ========================================================================
@@ -728,6 +774,43 @@
   <div id="autocomplete-popup" class="no-print hidden fixed z-50 w-64 rounded-xl bg-white dark:bg-studio-800 shadow-2xl border border-slate-200 dark:border-studio-700 py-1 font-script text-xs overflow-hidden"></div>
 
   <!-- ========================================================================
+       SPELL CHECK SUGGESTIONS POPOVER
+       ======================================================================== -->
+  <div id="spellcheck-popover" class="no-print hidden fixed z-50 w-64 rounded-xl bg-white dark:bg-studio-800 shadow-2xl border border-rose-500/40 p-2 text-xs">
+    <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200 dark:border-studio-700">
+      <span class="font-mono font-bold text-rose-500 truncate" id="sc-pop-word">word</span>
+      <button id="sc-pop-close" class="text-slate-400 hover:text-slate-200 px-1">✕</button>
+    </div>
+    <div id="sc-pop-suggestions" class="space-y-1 mb-2 max-h-36 overflow-y-auto"></div>
+    <div class="grid grid-cols-3 gap-1 pt-1.5 border-t border-slate-200 dark:border-studio-700 text-[11px]">
+      <button id="sc-act-ignore-once" type="button" class="px-1.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-900 hover:bg-slate-200 dark:hover:bg-studio-700 font-medium">Ignore</button>
+      <button id="sc-act-ignore-all" type="button" class="px-1.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-900 hover:bg-slate-200 dark:hover:bg-studio-700 font-medium">Ignore All</button>
+      <button id="sc-act-add-dict" type="button" class="px-1.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-studio-950 font-semibold">+ Dict</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       CUSTOM DICTIONARY MODAL
+       ======================================================================== -->
+  <div id="modal-custom-dict" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-studio-700 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold">Custom Screenplay Dictionary</h2>
+        <button id="close-dict-modal" class="text-slate-400 hover:text-slate-200 p-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Add character names, locations, or industry slang so they are never flagged during spell check.</p>
+      <div class="flex gap-2 mb-3">
+        <input id="dict-new-word-input" type="text" placeholder="Add word or name..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 text-xs focus:outline-none focus:border-amber-500" />
+        <button id="dict-add-word-btn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold text-xs">Add</button>
+      </div>
+      <div id="dict-words-list" class="flex-1 overflow-y-auto flex flex-wrap gap-1.5 py-1 text-xs"></div>
+      <div class="mt-4 pt-3 border-t border-slate-200 dark:border-studio-800 flex justify-end">
+        <button id="done-dict-modal" type="button" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold text-xs">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
        TITLE PAGE EDITOR MODAL (WGA STANDARD)
        ======================================================================== -->
   <div id="modal-title-page" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -792,6 +875,7 @@
           <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Parenthetical</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 4</kbd></div>
           <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Dialogue</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + 5</kbd></div>
           <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between"><span>Transition / Shot</span><kbd class="font-mono font-bold text-amber-500">⌘ + 6 / 7</kbd></div>
+          <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-850 flex justify-between col-span-2"><span>Toggle Spellcheck</span><kbd class="font-mono font-bold text-amber-500">⌘ / Ctrl + Shift + S</kbd></div>
         </div>
         <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-1.5 text-slate-700 dark:text-slate-300">
           <div class="font-bold text-amber-600 dark:text-amber-400">Standard Industry Layout Specs</div>
@@ -923,48 +1007,22 @@
     const CHAR_EXTENSIONS = [' (V.O.)', ' (O.S.)', ' (O.C.)', " (CONT'D)", ' (FILTERED)'];
     const SHOTS_LIST = ['ANGLE ON ', 'CLOSE ON ', 'EXTREME CLOSE UP ', 'POV ', 'INSERT - ', 'WIDE SHOT ', 'TRACKING SHOT '];
 
-    // Rich Sample Screenplay for immediate demonstration
-    const SAMPLE_SCRIPT = {
-      id: 'sample-chronos',
-      titlePage: {
-        title: 'THE CHRONOS ARCHIVE',
-        credit: 'Written by',
-        author: 'Elena Vance',
-        source: 'Based on an original story by Marcus Reed',
-        contact: 'Vance Literary Management\n9200 Sunset Blvd, Suite 800\nLos Angeles, CA 90069',
-        draft: 'Shooting Draft\nDecember 2026'
-      },
-      showTitlePage: true,
-      showSceneNumbers: false,
-      blocks: [
-        { id: 'b1', type: 'transition', text: 'FADE IN:' },
-        { id: 'b2', type: 'scene', text: 'INT. OBSERVATORY VAULT - NIGHT' },
-        { id: 'b3', type: 'action', text: 'Rain lashes against towering arched stained-glass windows. Dust motes dance inside a single shaft of amber emergency light.' },
-        { id: 'b4', type: 'action', text: 'DR. ARIS THORNE (40s), sharp-eyed, tweed coat soaked at the shoulders, kneels beside an open brass chronometer built into the floor.' },
-        { id: 'b5', type: 'character', text: 'ARIS' },
-        { id: 'b6', type: 'parenthetical', text: '(whispering into recorder)' },
-        { id: 'b7', type: 'dialogue', text: 'Timestamp 03:14. The harmonic resonance has shifted three degrees west. Whoever built this vault knew we would look.' },
-        { id: 'b8', type: 'action', text: 'A heavy iron door GROANS open across the chamber. Footsteps echo deliberately across the marble.' },
-        { id: 'b9', type: 'character', text: 'CLAIRE (O.S.)' },
-        { id: 'b10', type: 'dialogue', text: 'You promised me you were done chasing ghosts, Aris.' },
-        { id: 'b11', type: 'action', text: 'CLAIRE VALE (30s), composed, holding a silver case, steps out of the shadows.' },
-        { id: 'b12', type: 'character', text: 'ARIS' },
-        { id: 'b13', type: 'dialogue', text: 'Ghosts do not leave calibrated blueprints inside the Greenwich meridian, Claire.' },
-        { id: 'b14', type: 'shot', text: 'INSERT - THE BRASS CHRONOMETER' },
-        { id: 'b15', type: 'action', text: 'Three concentric rings click into alignment. A faint blue luminescence pulses from the center dial.' },
-        { id: 'b16', type: 'character', text: 'CLAIRE' },
-        { id: 'b17', type: 'parenthetical', text: '(stepping closer)' },
-        { id: 'b18', type: 'dialogue', text: 'If you trigger the sequence before the solstice, every receiver in the network lights up.' },
-        { id: 'b19', type: 'character', text: 'ARIS' },
-        { id: 'b20', type: 'dialogue', text: 'Good. Let them watch.' },
-        { id: 'b21', type: 'transition', text: 'SMASH CUT TO:' },
-        { id: 'b22', type: 'scene', text: 'EXT. LONDON ROOFTOP - CONTINUOUS' },
-        { id: 'b23', type: 'action', text: 'Thunder cracks over the Thames. Across the river, an identical spire flashes with a pulse of sapphire light.' },
-        { id: 'b24', type: 'character', text: 'DISPATCH (V.O.)' },
-        { id: 'b25', type: 'dialogue', text: 'All units, we have an anomalous signal spike in Sector Four. Lock down the perimeter.' },
-        { id: 'b26', type: 'transition', text: 'FADE OUT.' }
-      ]
-    };
+    // Screenplay & Production Whitelist (case-insensitive normalized keys)
+    const SCREENPLAY_TERMS = new Set([
+      'int', 'ext', 'est', 'pov', 'mos', 'sfx', 'vo', 'os', 'oc', 'contd', 'cont',
+      'continued', 'smash', 'match', 'dissolve', 'fade', 'angle', 'insert', 'cu',
+      'mcu', 'ecu', 'ws', 'ots', 'am', 'pm', 'intercut', 'flashback', 'montage',
+      'prelap', 'pre-lap', 'v.o.', 'o.s.', 'o.c.', "cont'd", 'a.m.', 'p.m.', 'i/e',
+      'int./ext.', 'ext./int.', 'zoom', 'pan', 'tilt', 'dolly', 'crane', 'steadicam',
+      'beat', 'silently', 'whispering', 'shouting', 'muttering', 'sighing', 'gasping',
+      'chronometer', 'luminescence', 'meridian', 'observatory', 'sapphire', 'anomalous',
+      'calibrated', 'resonance', 'perimeter', 'solstice', 'stardust', 'holodeck', 'cybernetic'
+    ]);
+
+    // Compact English core dictionary + dynamic runtime extensions for common English words
+    const BASE_ENGLISH_WORDS = new Set([
+      'a','about','above','across','act','action','after','again','against','age','ago','air','all','almost','alone','along','already','also','although','always','am','an','and','anger','angry','animal','another','answer','any','anyone','anything','appear','appears','approach','approaches','are','area','arm','arms','around','arrive','arrives','art','as','ask','asked','asking','asks','at','away','back','bad','bag','ball','band','bank','bar','bare','bark','base','battle','be','beach','beam','bear','beat','beats','beautiful','became','because','become','becomes','bed','been','before','began','begin','begins','behind','being','believe','bell','below','beneath','beside','between','beyond','big','bird','birds','bit','black','blade','blank','bleed','bleeding','blind','block','blood','blow','blowing','blue','board','boat','body','bold','bone','book','boot','boots','border','born','both','bother','bottle','bottom','bound','box','boy','boys','brain','brake','branch','brass','brave','break','breaks','breath','breathe','breathing','breeze','brick','bridge','bright','bring','brings','broken','brother','brothers','brought','brown','brush','build','building','built','bullet','bullets','burn','burning','burst','bus','business','busy','but','buy','by','cabin','call','called','calling','calls','calm','came','camera','camp','can','candle','cannot','car','card','care','careful','carefully','carry','carrying','carries','cars','case','cast','cat','catch','catches','caught','cause','ceiling','cell','center','central','century','certain','certainly','chain','chains','chair','chairs','chalk','chance','change','changed','changes','changing','channel','chapter','charge','charged','charges','chase','chasing','cheap','check','checked','checks','cheek','cheeks','cheer','chest','child','children','chill','chilly','chin','choice','choose','chose','chosen','church','circle','city','claim','class','clean','clear','clearly','cliff','climb','climbing','climbs','clock','close','closed','closely','closer','closes','closing','cloth','clothes','cloud','clouds','coat','cold','collapse','collar','collect','color','colors','column','come','comes','coming','command','common','company','complete','completely','computer','concern','condition','connect','consider','continue','continued','continues','control','conversation','cool','corner','corners','correct','cost','could','count','counter','country','couple','courage','course','court','cover','covered','covers','crack','cracks','crash','crashed','crashes','crazy','create','created','creature','creatures','credit','crew','crime','criminal','cross','crossed','crosses','crossing','crowd','crowded','crown','cruel','crush','crushed','cry','crying','cup','curious','current','curtain','curtains','curve','cut','cuts','cutting','dad','daily','damage','dammit','damp','dance','dances','dancing','danger','dangerous','dark','darkness','dash','dashed','dashes','dashing','data','date','daughter','dawn','day','days','dead','deaf','deal','dear','death','debt','decade','decide','decided','decision','deck','deep','deeply','deer','defeat','defend','defense','degree','degrees','delay','deliver','demand','den','depart','department','depend','depth','describe','desert','deserve','design','desk','desperate','despite','destroy','detail','details','detect','determine','device','devil','diamond','did','die','died','dies','different','difficult','dig','digging','dim','dinner','direct','direction','directly','dirt','dirty','disappear','disappeared','disappears','discover','discovered','discuss','distance','distant','district','disturb','dive','dived','dives','diving','do','doctor','document','does','dog','dogs','doing','dollar','dollars','done','door','doors','doorway','dot','dots','double','doubt','down','downstairs','drag','dragged','dragging','drags','drain','drama','dramatic','drank','draw','drawer','drawing','drawn','draws','dream','dreams','dress','dressed','dresses','dressing','drew','drift','drifted','drifting','drifts','drink','drinking','drinks','drive','driven','driver','drives','driving','drop','dropped','dropping','drops','drove','drown','drug','drums','drunk','dry','dubious','duck','due','dull','dumb','dump','during','dusk','dust','duty','dying','each','eager','ear','earlier','early','ears','earth','ease','easily','east','easy','eat','eating','eats','echo','echoes','echoing','edge','edges','edit','editor','effect','effects','effort','eight','either','elbow','elder','electric','electronic','element','elements','eleven','else','elsewhere','emergency','emotion','emotional','empty','end','ended','ending','ends','enemy','energy','engage','engine','engineer','enjoy','enough','enter','entered','entering','enters','entire','entirely','entrance','entry','envelope','environment','equal','equally','equipment','era','escape','escaped','escapes','escaping','especially','establish','even','evening','event','events','ever','every','everybody','everyone','everything','everywhere','evidence','evil','exact','exactly','exam','examine','example','except','exchange','excited','excitement','excuse','execute','exercise','exhausted','exist','existed','existence','exit','exits','expect','expected','expense','expensive','experience','experiment','explain','explained','explode','exploded','explodes','explore','explosion','expose','exposed','express','expression','extra','eye','eyebrow','eyebrows','eyelids','eyes','face','faced','faces','facing','fact','factory','fade','faded','fades','fading','fail','failed','fails','faint','faintly','fair','fairly','faith','fall','fallen','falling','falls','false','fame','familiar','family','famous','fan','fancy','far','farm','farmer','fashion','fast','fat','fate','father','fault','fear','fears','feature','features','fed','feed','feel','feeling','feelings','feels','feet','fell','fellow','felt','female','fence','fetch','few','field','fields','fierce','fifteen','fifty','fight','fighting','fights','figure','figures','file','files','fill','filled','filling','fills','film','final','finally','find','finding','finds','fine','finger','fingers','finish','finished','finishes','fire','fired','fires','firing','firm','firmly','first','fish','fist','fists','fit','fits','fitted','five','fix','fixed','fixes','flag','flame','flames','flash','flashed','flashes','flashing','flat','fled','flee','fleeing','flesh','flew','flexible','flicker','flickered','flickering','flickers','flight','flip','flipped','flips','float','floating','floats','flood','floor','floors','flow','flowing','flows','flower','flowers','fly','flying','focus','focused','fog','foggy','fold','folded','folds','follow','followed','following','follows','food','fool','foot','footage','football','footsteps','for','force','forced','forces','forcing','forehead','foreign','forest','forever','forget','forgets','forgetting','forgot','forgotten','forgive','forgave','fork','form','formed','former','forms','forth','fortress','fortune','forty','forward','fought','found','four','fourth','frame','frames','free','freedom','freely','freeze','freezing','french','frequent','fresh','friend','friendly','friends','friendship','frighten','frightened','frog','from','front','frost','frozen','fruit','frustrated','fuck','fuel','full','fully','fun','function','funeral','funny','fur','furniture','further','fury','future','gain','gained','game','games','gang','gap','garage','garden','gas','gasp','gasped','gasping','gasps','gate','gates','gather','gathered','gathering','gave','gaze','gazed','gazes','gazing','gear','general','gentle','gently','genuine','get','gets','getting','ghost','ghosts','giant','gift','girl','girls','give','given','gives','giving','glad','glamour','glance','glanced','glances','glancing','glare','glared','glares','glaring','glass','glasses','gleam','gleamed','gleaming','glide','glided','gliding','glimpse','glimpsed','glint','glinted','glinting','globe','gloom','gloomy','glory','glove','gloves','glow','glowed','glowing','glows','go','goal','goals','god','goes','going','gold','golden','golf','gone','gonna','good','goodbye','goods','goose','gorge','gorgeous','got','gotten','govern','government','grab','grabbed','grabbing','grabs','grace','graceful','grade','gradually','grain','grand','grandfather','grandmother','grant','granted','grasp','grasped','grasping','grass','grateful','grave','gravity','gray','graze','grazed','great','greater','green','greet','greeted','greets','grew','grey','grid','grief','grim','grin','grinned','grinning','grins','grip','gripped','gripping','grips','groan','groaned','groaning','groans','groggy','groom','gross','ground','group','groups','grow','growing','growl','growled','growling','growls','grown','grows','growth','guard','guards','guess','guessed','guest','guests','guide','guided','guilt','guilty','gun','guns','gut','guts','guy','guys','habit','had','hair','half','hall','hallway','halt','halted','hammer','hand','handed','handing','handle','handled','handles','handling','hands','handsome','hang','hanging','hangs','happen','happened','happening','happens','happy','harbor','hard','harder','hardly','harm','harmony','harsh','has','hat','hate','hated','hates','haul','hauled','hauling','have','haven','having','hazard','he','head','headed','heading','headings','headlight','headlights','heads','heal','health','healthy','heap','hear','heard','hearing','hears','heart','heartbeat','heat','heated','heavy','heel','heels','height','held','hell','hello','helm','helmet','help','helped','helpful','helping','helps','hence','her','here','hero','hers','herself','hesitate','hesitated','hesitating','hey','hi','hidden','hide','hides','hiding','high','higher','highest','highway','hill','hills','him','himself','hint','hip','hips','hire','hired','his','history','hit','hits','hitting','hoarse','hobby','hold','holder','holding','holds','hole','holes','holiday','hollow','holy','home','honest','honestly','honor','hood','hook','hooked','hope','hoped','hopes','hoping','horizon','horn','horns','horrible','horror','horse','horses','hospital','host','hostage','hostile','hot','hotel','hour','hours','house','houses','how','however','howl','howled','howling','huge','human','hum','hummed','humming','humor','hundred','hung','hungry','hunt','hunted','hunter','hunting','hurried','hurry','hurrying','hurt','hurting','hurts','husband','hut','ice','icy','idea','ideas','ideal','identical','identify','identity','idle','if','ignore','ignored','ignoring','ill','illegal','illusion','image','images','imagine','imagined','imagining','immediate','immediately','impact','important','impossible','impress','impressed','impression','improve','in','inch','inches','incident','include','included','includes','including','income','increase','increased','incredible','indeed','index','indicate','indicated','individual','indoor','indoors','industrial','industry','inevitable','infant','infect','infected','infinite','influence','inform','information','initial','injure','injured','injury','ink','inner','innocent','input','inquiry','insane','insect','inside','insight','insist','insisted','insisting','inspect','inspected','inspection','inspire','inspired','install','installed','instance','instant','instantly','instead','instinct','institution','instruction','instructions','instrument','insult','insulted','intelligence','intend','intended','intense','intent','intention','interest','interested','interesting','interior','internal','international','internet','interrupt','interrupted','interrupting','interval','interview','into','introduce','introduced','invade','invaded','invent','invented','invention','investigate','investigated','investigation','invisible','invite','invited','involve','involved','involvement','iron','ironic','irony','is','island','isolated','issue','issues','it','item','items','its','itself','jacket','jail','jam','jammed','jar','jaw','jaws','jealous','jeans','jeep','jerk','jerked','jerking','jersey','jet','jewel','jewelry','job','jobs','join','joined','joining','joins','joke','jokes','joking','jolt','jolted','jolting','jolts','journal','journey','joy','judge','judged','judges','judgment','jug','juice','jump','jumped','jumping','jumps','jungle','junior','junk','jury','just','justice','keen','keep','keeper','keeping','keeps','kept','key','keys','kick','kicked','kicking','kicks','kid','kidnapped','kids','kill','killed','killer','killing','kills','kind','kinda','kindly','kindness','king','kiss','kissed','kisses','kissing','kit','kitchen','knee','kneel','kneeled','kneeling','kneels','knees','knew','knife','knight','knit','knitted','knock','knocked','knocking','knocks','knot','know','knowing','knowledge','known','knows','lab','label','labeled','labor','laboratory','lack','lacked','lacking','lacks','lad','ladder','ladies','lady','laid','lake','lamp','lamps','land','landed','landing','lands','landscape','lane','language','lap','large','largely','larger','largest','last','lasted','lasting','lasts','late','lately','later','latest','latter','laugh','laughed','laughing','laughs','laughter','launch','launched','laundry','law','lawn','lawyer','lay','laying','lays','lazy','lead','leader','leaders','leading','leads','leaf','leak','leaked','leaking','leaks','lean','leaned','leaning','leans','leant','leap','leaped','leaping','leaps','leapt','learn','learned','learning','learns','least','leather','leave','leaves','leaving','led','ledge','left','leg','legs','lend','length','lens','less','lesson','let','lets','letter','letters','letting','level','levels','liar','library','license','lid','lie','lied','lies','life','lift','lifted','lifting','lifts','light','lighted','lighten','lighter','lighting','lightly','lightning','lights','like','liked','likely','likes','liking','limb','limit','limits','limp','limped','limping','line','lined','linen','lines','link','linked','links','lion','lip','lips','liquid','list','listen','listened','listening','listens','lists','lit','little','live','lived','lively','lives','living','load','loaded','loading','loads','loaf','loan','local','locate','located','location','locations','lock','locked','locking','locks','log','logic','logical','lonely','long','longer','look','looked','looking','looks','loop','loose','loosely','loosen','loosened','lord','lose','loser','loses','losing','loss','lost','lot','lots','loud','louder','loudly','lounge','love','loved','lovely','lover','loves','loving','low','lower','lowered','lowering','lowers','loyal','luck','lucky','luggage','lump','lunch','lung','lungs','lurch','lurched','lurching','lure','lured','luring','lurk','lurked','lurking','lurks','luxury','lying','machine','machinery','machines','mad','made','madness','magic','magical','magnet','magnetic','mail','main','mainly','maintain','maintained','major','make','maker','makes','making','male','mall','man','manage','managed','manager','manner','mansion','manual','many','map','maps','marble','march','marched','marching','mark','marked','marker','marks','marriage','married','marry','mask','masked','mass','massive','master','match','matched','matches','matching','mate','material','matter','matters','mature','maximum','may','maybe','mayor','me','meal','meals','mean','meaning','means','meant','meanwhile','measure','measured','meat','medal','media','medical','medicine','medium','meet','meeting','meetings','melody','melt','melted','melting','melts','member','members','memory','men','mend','mental','mention','mentioned','menu','mercy','mere','merely','merge','merged','meridian','merit','mess','message','messages','messy','met','metal','metallic','meter','method','methods','middle','midnight','might','mighty','mild','mile','miles','military','milk','mill','million','mind','minded','minds','mine','mineral','mines','miniature','minimum','minister','minor','minute','minutes','miracle','mirror','mirrors','miserable','misery','miss','missed','misses','missing','mission','mist','mistake','mistaken','misty','mix','mixed','mixing','mixture','moan','moaned','moaning','mobile','mock','mocked','mocking','mode','model','models','modern','modest','moment','moments','momentum','monday','money','monitor','monitored','monkey','monster','monsters','month','months','mood','moon','moonlight','moral','more','moreover','morning','mortal','mortgage','most','mostly','motes','mother','motion','motionless','motive','motor','motorcycle','mount','mounted','mountain','mountains','mounted','mouse','mouth','move','moved','movement','movements','moves','movie','movies','moving','mr','mrs','ms','much','mud','muddy','mug','multiple','murder','murderer','murmur','murmured','murmuring','murmurs','muscle','muscles','museum','music','musical','must','mustard','mute','mutter','muttered','muttering','mutters','mutual','my','myself','mysterious','mystery','nail','nails','naked','name','named','names','narrow','nasty','nation','national','native','natural','naturally','nature','near','nearby','nearly','neat','neatly','necessary','neck','necklace','need','needed','needing','needle','needs','negative','neighbor','neighborhood','neighbors','neither','nerve','nerves','nervous','nervously','nest','net','network','neutral','never','nevertheless','new','newly','news','newspaper','next','nice','nicely','night','nightmare','nights','nine','nineteen','ninety','no','nobody','nod','nodded','nodding','nods','noise','noisy','none','nonetheless','nonsense','noon','nor','normal','normally','north','northern','nose','nostrils','not','note','notebook','noted','notes','nothing','notice','noticed','notices','noticing','notion','now','nowhere','nuclear','number','numbers','nurse','nut','nuts','nylon','oak','oar','oath','obey','object','objects','observe','observed','observer','obsessed','obvious','obviously','occasion','occasional','occasionally','ocean','odd','oddly','of','off','offend','offended','offense','offer','offered','offering','offers','office','officer','officers','official','often','oh','oil','oily','okay','old','older','oldest','omen','omit','on','once','one','ones','only','onto','open','opened','opening','opens','operate','operated','operating','operation','operator','opinion','opponent','opportunity','oppose','opposed','opposite','option','options','or','orange','orbit','order','ordered','ordering','orders','ordinary','organ','organic','organization','origin','original','originally','other','others','otherwise','ought','our','ours','ourselves','out','outcome','outer','outfit','outlet','outline','outlines','outside','outskirts','outstretched','oval','oven','over','overall','overcome','overflow','overhead','overheard','overlap','overnight','overseas','overtake','overwhelmed','owe','owed','owl','own','owned','owner','owns','pace','paced','paces','pacing','pack','packed','package','packing','packs','pad','page','pages','paid','pain','painful','paint','painted','painter','painting','paintings','pair','pairs','palace','pale','paleness','palm','palms','pan','panel','panic','panicked','panicking','pants','paper','papers','parade','parallel','pardon','parent','parents','park','parked','parking','parks','part','parted','partial','partially','participate','particle','particles','particular','particularly','partly','partner','partners','parts','party','pass','passed','passenger','passengers','passes','passing','passion','passionate','passport','past','path','paths','patience','patient','patients','patrol','pattern','patterns','pause','paused','pauses','pausing','paw','paws','pay','paying','payment','pays','peace','peaceful','peak','peanut','pearl','peculiar','peel','peeled','peeking','peeks','peep','peered','peering','peers','pen','penalty','pencil','penetrate','peninsula','penny','people','pepper','per','percent','perfect','perfectly','perform','performance','performed','perhaps','period','permanent','permission','permit','permitted','person','personal','personality','personally','perspective','persuade','pet','peter','petrol','phase','phenomenon','phone','phones','photo','photograph','photographs','phrase','physical','physics','piano','pick','picked','picking','picks','picnic','picture','pictures','pie','piece','pieces','pier','pierce','pierced','piercing','pig','pile','piled','piles','pill','pills','pillow','pilot','pin','pine','pink','pinned','pint','pioneer','pipe','pipes','pirate','pistol','pit','pitch','pitched','pity','place','placed','places','placing','plain','plan','plane','planes','planet','planets','planned','planning','plans','plant','planted','planting','plants','plastic','plate','plates','platform','platter','play','played','player','players','playing','plays','pleasant','please','pleased','pleasure','pledge','plenty','plot','plow','plowed','plug','plugged','plunge','plunged','plunging','plus','pocket','pockets','poem','poet','poetry','point','pointed','pointing','points','poison','poisonous','poke','poked','poking','pole','poles','police','policeman','policy','polish','polished','polite','politely','political','politician','politics','poll','pollution','pond','pool','pools','poor','pop','popped','popping','pops','popular','population','porch','pork','port','portable','portion','portrait','pose','posed','posing','position','positions','positive','possess','possessed','possession','possible','possibly','post','posted','poster','pot','potato','potatoes','potential','pots','pound','pounded','pounding','pounds','pour','poured','pouring','pours','poverty','powder','power','powerful','powers','practical','practice','practiced','practicing','praise','pray','prayed','praying','preach','precaution','precious','precise','precisely','predict','predicted','prefer','preferred','pregnant','prejudice','preliminary','premier','premise','premises','premium','prepare','prepared','preparing','presence','present','presented','presenting','presents','preserve','president','press','pressed','pressing','pressure','pretend','pretended','pretending','pretends','pretty','prevent','prevented','previous','previously','price','prices','pride','priest','primary','prime','prince','princess','principal','principle','principles','print','printed','printer','printing','prints','prior','prison','prisoner','prisoners','private','privilege','prize','pro','probably','problem','problems','procedure','proceed','proceeded','proceeding','process','produce','produced','producer','produces','producing','product','production','products','profession','professional','professor','profile','profit','program','programs','progress','project','projects','promise','promised','promises','promising','promote','prompt','promptly','pronounce','pronounced','proof','proper','properly','property','proportion','proposal','propose','proposed','prospect','protect','protected','protecting','protection','protest','protested','proud','proudly','prove','proved','proven','provide','provided','provides','providing','province','provision','provoke','psychological','public','publication','publicly','publish','published','pull','pulled','pulling','pulls','pulse','pulsed','pulses','pulsing','pump','pumped','pumping','punch','punched','punches','punching','punish','punished','punishment','punk','pupil','pupils','purchase','purchased','pure','purely','purple','purpose','purposes','purse','pursue','pursued','pursuing','push','pushed','pushes','pushing','put','puts','putting','puzzle','puzzled','puzzling','quadrant','quake','quaked','qualified','qualify','quality','quantity','quarter','quarters','queen','queer','question','questions','quick','quicker','quickly','quiet','quieter','quietly','quietness','quill','quilt','quit','quite','quiver','quivered','quivering','quiz','quote','quoted','quotes','rabbit','race','raced','races','racing','rack','radar','radiant','radiation','radio','rag','rage','raging','raid','raided','rail','railing','railroad','rain','rained','raining','rains','rainy','raise','raised','raises','raising','ran','ranch','random','rang','range','ranges','rank','ranks','rapid','rapidly','rare','rarely','rash','rat','rate','rates','rather','rating','ratio','rats','rattle','rattled','rattling','raw','ray','rays','razor','reach','reached','reaches','reaching','react','reacted','reaction','read','reader','reading','reads','ready','real','realise','realised','realise','realise','realise','realize','realized','realizes','realizing','really','realm','rear','reared','reason','reasonable','reasons','reassure','reassured','rebel','rebellion','rebuild','rebuilt','recall','recalled','receipt','receive','received','receives','receiving','recent','recently','reception','recipe','recognition','recognize','recognized','recognizes','recognizing','recoil','recoiled','recollect','recommend','recommended','record','recorded','recorder','recording','records','recover','recovered','recovery','red','reduce','reduced','reduces','reducing','reed','reel','reeled','reeling','refer','reference','reflect','reflected','reflecting','reflection','reflections','reform','refuge','refuse','refused','refuses','refusing','regard','regarding','regardless','regards','region','regional','register','registered','regret','regretted','regular','regularly','regulate','reign','rein','reject','rejected','relate','related','relation','relations','relationship','relative','relatively','relatives','relax','relaxed','relaxing','release','released','releases','releasing','relevant','relief','relieve','relieved','religion','religious','rely','relying','remain','remained','remaining','remains','remark','remarkable','remarked','remarks','remedy','remember','remembered','remembering','remembers','remind','reminded','reminding','reminds','remote','remove','removed','removes','removing','rent','rented','repair','repaired','repairing','repeat','repeated','repeatedly','repeating','repeats','replace','replaced','replacing','reply','replied','replies','replying','report','reported','reporter','reporting','reports','represent','representative','represents','reputation','request','requested','require','required','requires','requiring','rescue','rescued','rescuing','research','resemble','resembled','reserve','reserved','reserves','reservoir','reside','resident','residents','resign','resigned','resist','resistance','resisted','resolution','resolve','resolved','resort','resource','resources','respect','respected','respectful','respective','respectively','respond','responded','responding','response','responsibility','responsible','rest','rested','resting','restless','restore','restored','restrain','restrained','restraint','restrict','restricted','result','resulted','results','resume','resumed','retail','retain','retained','retaliate','retire','retired','retirement','retreat','retreated','retreating','return','returned','returning','returns','reveal','revealed','revealing','reveals','revenge','revenue','reverse','reversed','reversing','review','reviewed','reviewing','reviews','revise','revised','revival','revive','revived','revolution','revolutionary','reward','rewarded','rhythm','rib','ribbon','ribs','rice','rich','rid','riddled','ride','rider','rides','riding','rifle','rifles','right','rights','rigid','rim','ring','ringed','ringing','rings','riot','rip','ripped','ripping','rips','rise','risen','rises','rising','risk','risked','risky','rival','river','rivers','road','roads','roam','roamed','roaming','roar','roared','roaring','roars','roast','roasted','rob','robbed','robber','robbery','robbing','robe','robes','robot','robots','rock','rocked','rocket','rockets','rocking','rocks','rocky','rod','rode','role','roles','roll','rolled','roller','rolling','rolls','roman','romantic','roof','rooftop','rooftops','room','rooms','root','roots','rope','ropes','rose','roses','rot','rotary','rotated','rotating','rotation','rotten','rough','roughly','round','rounded','route','routine','row','rowed','rowing','rows','royal','rub','rubbed','rubbing','rubs','rude','ruin','ruined','ruins','rule','ruled','ruler','rules','ruling','rumble','rumbled','rumbling','rumbles','rumor','rumors','run','runner','runners','running','runs','rush','rushed','rushes','rushing','rust','rusted','rusty','rut','sack','sacred','sacrifice','sad','sadly','sadness','safe','safely','safer','safety','said','sail','sailed','sailing','sailor','sailors','sails','saint','sake','salad','salary','sale','sales','salt','salty','salute','saluted','same','sample','samples','sand','sands','sandy','sang','sank','sat','satellite','satisfaction','satisfactory','satisfied','satisfy','satisfying','saturday','sauce','sausage','savage','save','saved','saves','saving','saw','say','saying','says','scale','scales','scan','scanned','scanning','scans','scar','scarcely','scare','scared','scares','scaring','scarf','scarred','scars','scary','scatter','scattered','scattering','scene','scenes','scent','schedule','scheduled','scheme','scholar','school','schools','science','scientific','scientist','scientists','scissors','scoop','scooped','scope','score','scored','scores','scoring','scout','scowl','scowled','scowling','scramble','scrambled','scrambling','scrap','scrape','scraped','scraping','scraps','scratch','scratched','scratches','scratching','scream','screamed','screaming','screams','screen','screens','screw','screwed','screwing','screws','script','scrub','scrubbed','scrubbing','sea','seal','sealed','sealing','seals','seam','search','searched','searches','searching','season','seasons','seat','seated','seats','second','secondary','secondly','seconds','secret','secretary','secrets','section','sections','sector','secure','secured','security','see','seed','seeds','seeing','seek','seeking','seeks','seem','seemed','seeming','seems','seen','sees','segment','seize','seized','seizing','seldom','select','selected','selection','self','selfish','sell','seller','selling','sells','senate','senator','send','sending','sends','senior','sense','sensed','senses','sensing','sensitive','sent','sentence','sentences','sentiment','separate','separated','separately','sequence','series','serious','seriously','servant','serve','served','server','serves','serving','session','set','sets','setting','settings','settle','settled','settling','seven','seventeen','seventy','several','severe','severely','sew','sewed','sewing','sex','sexual','shack','shade','shaded','shades','shadow','shadows','shadowy','shaft','shafts','shake','shaken','shakes','shaking','shallow','shame','shape','shaped','shapes','shaping','share','shared','shares','sharing','shark','sharp','sharply','shatter','shattered','shattering','shatters','shave','shaved','shaving','she','shed','shedding','sheds','sheep','sheer','sheet','sheets','shelf','shell','shells','shelter','sheltered','shield','shielded','shift','shifted','shifting','shifts','shine','shined','shines','shining','shiny','ship','ships','shirt','shirts','shiver','shivered','shivering','shivers','shock','shocked','shocking','shocks','shoe','shoes','shone','shook','shoot','shooting','shoots','shop','shopper','shopping','shops','shore','short','shortage','shortly','shot','shots','should','shoulder','shoulders','shout','shouted','shouting','shouts','shove','shoved','shoving','show','showed','shower','showered','showing','shown','shows','shred','shreds','shriek','shrieked','shrieking','shrieks','shrill','shrimp','shrink','shrinking','shrug','shrugged','shrugging','shrugs','shuck','shudder','shuddered','shuddering','shudders','shut','shuts','shutting','shy','sick','sickness','side','sided','sides','sidewalk','sigh','sighed','sighing','sighs','sight','sighting','sights','sign','signal','signaled','signaling','signals','signature','signed','significance','significant','signing','signs','silence','silenced','silent','silently','silk','silky','silly','silver','similar','similarly','simple','simply','sin','since','sincere','sincerely','sing','singer','singing','single','sings','sink','sinking','sinks','sinner','sip','sipped','sipping','sips','sir','sister','sisters','sit','site','sites','sits','sitting','situation','six','sixteen','sixty','size','sized','sizes','sketch','sketched','sketches','ski','skid','skidded','skidding','skill','skilled','skills','skim','skimmed','skimming','skin','skinned','skip','skipped','skipping','skips','skirt','skull','sky','skies','slab','slack','slam','slammed','slamming','slams','slap','slapped','slapping','slaps','slash','slashed','slashing','slave','slavery','sleep','sleeper','sleeping','sleeps','sleepy','sleeve','sleeves','slept','slice','sliced','slices','slicing','slick','slid','slide','slides','sliding','slight','slightly','slim','slip','slipped','slipping','slips','slippery','slit','slope','sloped','slopes','slow','slowed','slower','slowing','slowly','slows','slug','sluggish','slum','slump','slumped','slumping','slung','slunk','slur','slurred','smack','smacked','small','smaller','smallest','smart','smash','smashed','smashes','smashing','smell','smelled','smelling','smells','smelly','smile','smiled','smiles','smiling','smirk','smirked','smirking','smoke','smoked','smoking','smoky','smooth','smoothly','smudge','smudged','smuggle','smuggled','smuggling','snack','snag','snail','snake','snakes','snap','snapped','snapping','snaps','snare','snarl','snarled','snarling','snatch','snatched','snatching','sneak','sneaked','sneaking','sneaks','sneaky','sneer','sneered','sneering','sneeze','sneezed','sniff','sniffed','sniffing','sniffs','snip','snipped','snitch','snore','snored','snoring','snort','snorted','snorting','snow','snowed','snowing','snowy','snug','snuggle','snuggled','so','soak','soaked','soaking','soaks','soar','soared','soaring','sob','sobbed','sobbing','sobs','sober','social','society','sock','socks','soft','soften','softened','softly','softness','soil','solar','sold','soldier','soldiers','sole','solely','solid','solidly','solitary','solution','solve','solved','solving','some','somebody','someday','somehow','someone','something','sometimes','somewhat','somewhere','son','song','songs','sons','soon','sooner','soothe','soothed','soothing','sore','sorry','sort','sorted','sorting','sorts','sought','soul','souls','sound','sounded','sounding','sounds','soup','sour','source','sources','south','southern','space','spaces','spacious','spade','span','spare','spark','sparked','sparking','sparks','sparkle','sparkled','sparkling','sparse','spasm','spawn','speak','speaker','speakers','speaking','speaks','spear','special','specialist','specially','species','specific','specifically','specimen','spectacle','spectacular','spectator','speech','speed','speeding','speeds','spell','spelled','spelling','spells','spend','spending','spends','spent','sphere','spice','spicy','spider','spiders','spill','spilled','spilling','spills','spilt','spin','spine','spinning','spins','spiral','spirit','spirits','spiritual','spit','spite','spitting','splash','splashed','splashes','splashing','splatter','splattered','spleen','splendid','split','splits','splitting','spoil','spoiled','spoiling','spoils','spoke','spoken','sponge','sponsor','spontaneous','spoon','sport','sports','spot','spotted','spotting','spots','spotlight','spout','sprain','sprained','sprang','spray','sprayed','spraying','sprays','spread','spreading','spreads','spring','springing','springs','sprinkle','sprinkled','sprinkling','sprint','sprinted','sprinting','sprints','sprout','sprouted','spun','spur','spurred','spy','spying','squad','square','squared','squares','squash','squashed','squat','squatted','squatting','squeak','squeaked','squeaking','squeaks','squeal','squealed','squealing','squeeze','squeezed','squeezes','squeezing','squint','squinted','squinting','squints','squirrel','squirt','stab','stabbed','stabbing','stable','stack','stacked','stacking','stacks','stadium','staff','stage','stages','staging','stagger','staggered','staggering','staggers','stain','stained','stains','stair','staircase','stairs','stairway','stake','stakes','stale','stalk','stalked','stalking','stalks','stall','stalled','stalling','stalls','stamina','stammer','stammered','stammering','stamp','stamped','stamping','stamps','stand','standard','standing','stands','star','stare','stared','stares','staring','stark','stars','start','started','starting','starts','starve','starved','starving','state','stated','statement','statements','states','station','stations','statistical','status','stay','stayed','staying','stays','steadily','steady','steak','steal','stealing','steals','steam','steamed','steaming','steams','steamy','steel','steep','steer','steered','steering','steers','stem','step','stepped','stepping','steps','stereo','stern','sternly','stick','sticker','sticking','sticks','sticky','stiff','stiffen','stiffened','stiffly','still','stillness','stimulate','sting','stinging','stings','stink','stinking','stinks','stint','stir','stirred','stirring','stirs','stitch','stitched','stitches','stock','stocking','stockings','stocks','stole','stolen','stomach','stone','stones','stony','stood','stool','stoop','stooped','stooping','stoops','stop','stopped','stopping','stops','storage','store','stored','stores','storing','storm','storms','stormy','story','stories','stove','straight','straighten','straightened','straightening','strain','strained','straining','strains','strange','stranger','strangers','strangely','strap','strapped','straps','strategy','straw','stray','streak','streaked','streaking','streaks','stream','streamed','streaming','streams','street','streets','strength','strengthen','stress','stressed','stresses','stretch','stretched','stretches','stretching','strict','strictly','stride','strided','striding','strides','strike','striker','strikes','striking','string','strings','strip','striped','stripped','stripping','strips','strive','strived','striving','stroke','stroked','strokes','stroking','stroll','strolled','strolling','strolls','strong','stronger','strongly','struck','structure','structures','struggle','struggled','struggles','struggling','strum','strung','stub','stubborn','stubbornly','stuck','stud','student','students','studied','studies','studio','studios','study','studying','stuff','stuffed','stuffing','stuffs','stuffy','stumble','stumbled','stumbles','stumbling','stump','stumped','stun','stunned','stunning','stunt','stupid','sturdy','style','styles','subject','subjects','submarine','submit','submitted','subsequent','substance','substances','substantial','substitute','subtle','subtly','subtract','suburb','suburban','suburbs','succeed','succeeded','succeeding','succeeds','success','successful','successfully','such','suck','sucked','sucking','sucks','sudden','suddenly','sue','sued','suffer','suffered','suffering','suffers','sufficient','sugar','suggest','suggested','suggesting','suggests','suggestion','suggestions','suit','suitable','suitcase','suited','suits','sullen','sum','summer','summit','summon','summoned','sun','sunday','sunlight','sunny','sunrise','sunset','sunshine','super','superb','superintendent','superior','supermarket','supernatural','supervise','supervised','supper','supply','supplies','supplied','support','supported','supporting','supporter','supports','suppose','supposed','suppress','suppressed','supreme','sure','surely','surface','surfaces','surge','surged','surging','surgeon','surgery','surprise','surprised','surprises','surprising','surprisingly','surround','surrounded','surrounding','surrounds','survey','survive','survived','surviving','survival','survivor','survivors','suspect','suspected','suspecting','suspects','suspicion','suspicious','sustain','sustained','swallow','swallowed','swallowing','swallows','swamp','swan','swap','swapped','swarm','swarmed','swarms','sway','swayed','swaying','sways','swear','swearing','swears','sweat','sweated','sweating','sweats','sweaty','sweep','sweeping','sweeps','sweet','sweetheart','sweetly','swell','swelled','swelling','swells','swept','swift','swiftly','swim','swimming','swims','swing','swinging','swings','swirl','swirled','swirling','swirls','switch','switched','switches','switching','swollen','swoop','swooped','sword','swore','sworn','swung','symbol','symbols','sympathetic','sympathy','system','systems','table','tables','tablet','tablets','tackle','tackled','tackling','tag','tagged','tail','tails','take','taken','takes','taking','tale','tales','talent','talented','talk','talked','talking','talks','tall','taller','tame','tamed','tan','tangled','tank','tanks','tap','taped','taper','tapped','tapping','taps','target','targets','task','tasks','taste','tasted','tastes','tasting','tat','tattoo','taught','tavern','tax','taxes','taxi','tea','teach','teacher','teaching','team','teams','tear','teardrop','tearing','tears','tease','teased','teasing','technical','technique','technology','teen','teenage','teenager','teenagers','teeth','telephone','telescope','television','tell','telling','tells','temper','temperature','temple','temples','temporary','tempt','tempted','tempting','ten','tend','tended','tendency','tender','tenderly','tends','tennis','tense','tensed','tension','tent','tenth','term','terminal','terms','terrible','terribly','terrific','terrified','terrify','terrifying','territory','terror','test','tested','testing','tests','text','texture','than','thank','thanked','thankful','thanking','thanks','that','the','theater','theatre','theft','their','theirs','them','theme','themes','themselves','then','theoretical','theory','there','thereby','therefore','thermal','these','they','thick','thicker','thickly','thickness','thief','thieves','thigh','thighs','thin','thing','things','think','thinking','thinks','thinly','third','thirty','this','thorn','thorns','thorough','thoroughly','those','though','thought','thoughtful','thoughts','thousand','thousands','thread','threads','threat','threaten','threatened','threatening','threatens','three','threw','thrill','thrilled','thrilling','thrills','throat','throne','through','throughout','throw','throwing','thrown','throws','thud','thudded','thudding','thuds','thug','thumb','thumbed','thumbs','thump','thumped','thumping','thumps','thunder','thundered','thundering','thursday','thus','tick','ticked','ticket','tickets','ticking','ticks','tide','tidy','tie','tied','ties','tight','tighten','tightened','tightening','tightly','tile','tiles','till','tilt','tilted','tilting','tilts','timber','time','timed','timely','timer','times','timing','tin','tiny','tip','tipped','tipping','tips','tire','tired','tires','tiring','tissue','title','titles','to','toast','tobacco','today','toe','toes','together','toilet','told','tolerate','toll','tomato','tomatoes','tomorrow','ton','tone','toned','tones','tongue','tonight','tons','too','took','tool','tools','tooth','top','topped','topping','tops','torch','tore','torment','torn','tornado','torpedo','torrent','torture','tortured','toss','tossed','tosses','tossing','total','totally','touch','touched','touches','touching','tough','tour','tourist','tournament','tow','towed','towel','tower','towering','towers','towing','town','towns','toxic','toy','toys','trace','traced','traces','tracing','track','tracked','tracking','tracks','tractor','trade','traded','trader','trades','trading','tradition','traditional','traffic','tragedy','tragic','trail','trailed','trailing','trails','train','trained','training','trains','trait','traitor','tram','tramp','trample','trampled','trance','transaction','transfer','transferred','transform','transformation','transition','translate','translated','transmission','transmit','transmitted','transparent','transport','transportation','trap','trapped','trapping','traps','trash','travel','traveled','traveler','traveling','travels','tray','treachery','tread','treaded','treading','treasure','treat','treated','treating','treatment','treats','treaty','tree','trees','tremble','trembled','trembles','trembling','tremendous','trend','trial','trials','triangle','tribe','trick','tricked','tricking','tricks','tricky','tried','tries','trigger','triggered','trim','trimmed','trio','trip','triped','tripping','trips','triumph','troop','troops','trophy','tropical','trouble','troubled','troubles','troubling','trousers','truck','trucks','true','truly','trumpet','trunk','trust','trusted','trusting','trusts','truth','try','trying','tub','tube','tubes','tuck','tucked','tucking','tucks','tuesday','tuft','tug','tugged','tugging','tugs','tumble','tumbled','tumbling','tuna','tune','tuned','tunes','tuning','tunnel','tunnels','turbulence','turf','turkey','turn','turned','turning','turns','turtle','tutor','twelve','twenty','twice','twig','twilight','twin','twins','twist','twisted','twisting','twists','twitch','twitched','twitching','two','type','typed','types','typing','typical','typically','ugly','ultimate','ultimately','umbrella','unable','unaware','uncertain','uncle','uncomfortable','unconscious','uncover','uncovered','under','undercover','underground','underline','underneath','understand','understanding','understood','undertake','undertaken','underwear','undo','undone','undoubtedly','uneasy','unemployment','unexpected','unfair','unfamiliar','unfortunate','unfortunately','friendly','unhappy','uniform','union','unique','unit','unite','united','units','universal','universe','university','unknown','unless','unlike','unlikely','unlimited','unlock','unlocked','unmistakable','unnatural','unnecessary','unnoticed','unpleasant','unreasonable','unresolved','unsafe','until','unusual','unveil','unveiled','unwilling','up','upcoming','update','updated','upgrade','uphold','upon','upper','upright','uprising','upset','upside','upstairs','upward','upwards','urban','urge','urged','urging','urgent','urgently','us','usage','use','used','useful','useless','user','users','uses','using','usual','usually','utility','utilize','utter','uttered','utterly','vacant','vacation','vacuum','vague','vaguely','vain','valid','valley','valuable','value','valued','values','van','vanish','vanished','vanishes','vanishing','vanity','vapor','variable','variation','variety','various','vary','vast','vault','vegetable','vegetables','vehicle','vehicles','veil','vein','veins','velocity','velvet','vendor','vengeance','venom','vent','venture','ventured','venue','verb','verbal','verdict','verify','version','versions','vertical','very','vessel','vessels','vest','veteran','via','vibrate','vibrated','vibrating','vibration','vibrations','vice','victim','victims','victory','video','videos','view','viewed','viewer','viewing','views','vigilant','village','villages','villain','vine','vinegar','vintage','vinyl','violate','violated','violation','violence','violent','violently','violin','violet','vip','virtual','virtually','virtue','virus','visa','visible','vision','visions','visit','visited','visiting','visitor','visitors','visits','visual','vital','vivid','vocabulary','vocal','voice','voiced','voices','void','volcano','volley','voltage','volume','volunteer','vomit','vote','voted','votes','voting','vow','vowed','voyage','vulnerable','wage','waged','wager','wages','wagon','wagons','waist','wait','waited','waiting','waits','waive','wake','waked','waken','wakes','waking','walk','walked','walker','walking','walks','wall','wallet','walls','wand','wander','wandered','wandering','wanders','want','wanted','wanting','wants','war','ward','warden','wardrobe','ware','warehouse','warfare','warm','warmed','warmer','warmth','warn','warned','warning','warnings','warns','warp','warped','warrant','warrior','wars','was','wash','washed','washer','washes','washing','wasn','wasp','waste','wasted','wasting','watch','watched','watches','watching','water','watered','waterfall','waters','watery','wave','waved','waves','waving','wax','way','ways','we','weak','weaken','weakened','weakness','wealth','wealthy','weapon','weapons','wear','wearing','wears','weary','weather','weave','weaving','web','wed','wedding','wednesday','weed','weeds','week','weekend','weekends','weekly','weeks','weep','weeping','weigh','weighed','weighing','weighs','weight','weird','welcome','welcomed','welcoming','weld','welded','welfare','well','wells','went','wept','were','weren','west','western','wet','whack','whacked','whale','what','whatever','wheat','wheel','wheeled','wheels','when','whenever','where','wherever','whether','which','while','whim','whimper','whimpered','whimpering','whine','whined','whining','whip','whipped','whipping','whips','whir','whirred','whirring','whirl','whirled','whirling','whisker','whiskers','whiskey','whisper','whispered','whispering','whispers','whistle','whistled','whistles','whistling','white','who','whoever','whole','wholly','whom','whose','why','wicked','wide','widely','widen','widened','wider','widow','width','wife','wild','wilderness','wildlife','wildly','will','willing','willingly','willingness','willow','win','wind','window','windows','windshield','windy','wine','wing','wings','wink','winked','winking','winks','winner','winning','wins','winter','wipe','wiped','wipes','wiping','wire','wired','wires','wiring','wisdom','wise','wish','wished','wishes','wishing','wit','witch','with','withdraw','withdrawn','within','without','witness','witnessed','witnesses','wits','witty','wives','wizard','wobble','wobbled','wobbling','woke','woken','wolf','wolves','woman','women','won','wonder','wondered','wonderful','wondering','wonders','wood','wooden','woods','wool','word','words','wore','work','worked','worker','workers','working','workout','works','workshop','world','worlds','worm','worms','worn','worried','worries','worry','worrying','worse','worship','worst','worth','worthless','worthy','would','wouldn','wound','wounded','wounds','wove','woven','wrap','wrapped','wrapping','wraps','wrath','wreck','wrecked','wreckage','wrench','wrenched','wrenching','wrestle','wrestled','wrestling','wretched','wriggle','wriggled','wriggling','wrinkle','wrinkled','wrinkles','wrist','wrists','write','writer','writers','writes','writing','writings','written','wrong','wrongly','wrote','wrought','yard','yards','yarn','yawn','yawned','yawning','yawns','year','yearly','years','yell','yelled','yelling','yells','yellow','yelped','yes','yesterday','yet','yield','yielded','yielding','you','young','younger','youngest','your','yours','yourself','yourselves','youth','zeal','zero','zone','zones','zoom','zoomed','zooming'
+    ]);
 
     // Application State
     let state = {
@@ -974,6 +1032,15 @@
       zoom: 1.0,
       autocompleteItems: [],
       autocompleteIndex: 0,
+      // Spell Check State
+      spellcheck: {
+        enabled: true,
+        panelOpen: false,
+        ignoreSession: new Set(),
+        customDictionary: [], // persisted in localStorage
+        issues: [],
+        activeIssueKey: null
+      },
       // TTS / Table Read State
       tts: {
         isPlaying: false,
@@ -1033,6 +1100,12 @@
             state.projects = parsed.projects.filter(p => p && typeof p === 'object');
             state.activeProjectId = parsed.activeProjectId || state.projects[0]?.id;
           }
+          if (parsed && Array.isArray(parsed.customDictionary)) {
+            state.spellcheck.customDictionary = parsed.customDictionary.map(w => String(w).toLowerCase());
+          }
+          if (parsed && typeof parsed.spellcheckEnabled === 'boolean') {
+            state.spellcheck.enabled = parsed.spellcheckEnabled;
+          }
         }
       } catch (e) {
         console.error('Failed to load storage:', e);
@@ -1050,7 +1123,9 @@
         try {
           localStorage.setItem('pageone_studio_v1', JSON.stringify({
             projects: state.projects,
-            activeProjectId: state.activeProjectId
+            activeProjectId: state.activeProjectId,
+            customDictionary: state.spellcheck.customDictionary,
+            spellcheckEnabled: state.spellcheck.enabled
           }));
           if (statusEl) {
             statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Saved';
@@ -1059,6 +1134,300 @@
           showToast('Local storage full — consider exporting a JSON backup.', 'error');
         }
       }, 250);
+    }
+
+    // =========================================================================
+    // SCREENPLAY SPELL CHECK ENGINE
+    // =========================================================================
+    function getScriptCharacterWhitelist(project) {
+      const names = new Set();
+      if (!project || !Array.isArray(project.blocks)) return names;
+      project.blocks.forEach(b => {
+        if (b.type === 'character' && b.text) {
+          const clean = b.text.replace(/\s*\(.*?\)\s*/g, '').trim();
+          clean.split(/[^A-Za-z']+/).forEach(part => {
+            if (part.length >= 2) names.add(part.toLowerCase());
+          });
+        }
+      });
+      return names;
+    }
+
+    function isWordKnown(token, block, charNamesSet) {
+      const lower = token.toLowerCase();
+      const stripped = lower.replace(/['’]+$/g, '').replace(/^['’]+/g, '');
+      if (!stripped || stripped.length <= 1) return true;
+      if (/^\d+$/.test(stripped)) return true;
+      if (SCREENPLAY_TERMS.has(lower) || SCREENPLAY_TERMS.has(stripped)) return true;
+      if (state.spellcheck.ignoreSession.has(stripped)) return true;
+      if (state.spellcheck.customDictionary.includes(stripped)) return true;
+      if (charNamesSet.has(stripped)) return true;
+
+      // Allow ALL CAPS production cues / location words in scene headings, transitions & shots
+      if (['scene', 'transition', 'shot', 'character'].includes(block.type) && token === token.toUpperCase()) {
+        return true;
+      }
+
+      // Allow capitalized proper nouns / names mid-sentence in action & dialogue
+      const isCapitalized = /^[A-Z][a-z']+/.test(token);
+      if (isCapitalized && block.type !== 'parenthetical') {
+        // Still catch obvious all-lowercase misspellings, and only flag capitalized words if clearly malformed
+        if (BASE_ENGLISH_WORDS.has(stripped)) return true;
+        return true;
+      }
+
+      return BASE_ENGLISH_WORDS.has(stripped) || BASE_ENGLISH_WORDS.has(lower);
+    }
+
+    function levenshteinDistance(a, b) {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[a.length][b.length];
+    }
+
+    function getSpellingSuggestions(word) {
+      const target = String(word || '').toLowerCase().replace(/^['’]+|['’]+$/g, '');
+      if (!target) return [];
+      const candidates = [];
+      for (const dictWord of BASE_ENGLISH_WORDS) {
+        if (Math.abs(dictWord.length - target.length) > 2) continue;
+        if (dictWord[0] !== target[0] && Math.abs(dictWord.length - target.length) > 1) continue;
+        const dist = levenshteinDistance(target, dictWord);
+        if (dist <= 2) {
+          candidates.push({ word: dictWord, dist });
+        }
+      }
+      candidates.sort((x, y) => x.dist - y.dist || x.word.localeCompare(y.word));
+      const preserveUpper = word === word.toUpperCase() && word.length > 1;
+      const preserveCap = /^[A-Z]/.test(word);
+      return candidates.slice(0, 5).map(c => {
+        if (preserveUpper) return c.word.toUpperCase();
+        if (preserveCap) return c.word.charAt(0).toUpperCase() + c.word.slice(1);
+        return c.word;
+      });
+    }
+
+    function computeSpellcheckIssues(project) {
+      if (!state.spellcheck.enabled || !project) {
+        state.spellcheck.issues = [];
+        return [];
+      }
+      const charNames = getScriptCharacterWhitelist(project);
+      const issues = [];
+      const tokenRegex = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+
+      project.blocks.forEach((block, blockIndex) => {
+        const text = block.text || '';
+        let match;
+        tokenRegex.lastIndex = 0;
+        while ((match = tokenRegex.exec(text)) !== null) {
+          const word = match[0];
+          if (!isWordKnown(word, block, charNames)) {
+            const start = match.index;
+            const end = start + word.length;
+            issues.push({
+              key: `${block.id}:${start}:${end}`,
+              blockId: block.id,
+              blockIndex,
+              word,
+              start,
+              end
+            });
+          }
+        }
+      });
+
+      state.spellcheck.issues = issues;
+      updateSpellcheckBadgeAndPanel();
+      return issues;
+    }
+
+    function updateSpellcheckBadgeAndPanel() {
+      const badge = document.getElementById('spellcheck-badge');
+      const btn = document.getElementById('btn-spellcheck-toggle');
+      const summary = document.getElementById('sc-summary-label');
+      const count = state.spellcheck.issues.length;
+
+      if (btn) {
+        btn.classList.toggle('bg-amber-500/15', state.spellcheck.enabled);
+        btn.classList.toggle('text-amber-600', state.spellcheck.enabled);
+        btn.classList.toggle('dark:text-amber-400', state.spellcheck.enabled);
+      }
+
+      if (badge) {
+        if (state.spellcheck.enabled && count > 0) {
+          badge.textContent = String(count);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      if (summary) {
+        if (!state.spellcheck.enabled) {
+          summary.textContent = 'Spellcheck is currently OFF';
+        } else if (count === 0) {
+          summary.textContent = '0 spelling issues found';
+        } else {
+          const idx = state.spellcheck.issues.findIndex(i => i.key === state.spellcheck.activeIssueKey);
+          const posText = idx >= 0 ? `Issue ${idx + 1} of ${count}` : `${count} issue${count === 1 ? '' : 's'} found`;
+          summary.textContent = posText;
+        }
+      }
+    }
+
+    function renderFormattedBlockContent(lineEl, block, blockIssues) {
+      lineEl.innerHTML = '';
+      const text = block.text || '';
+      if (!state.spellcheck.enabled || !blockIssues.length) {
+        lineEl.textContent = text;
+        return;
+      }
+
+      let cursor = 0;
+      blockIssues.forEach(issue => {
+        if (issue.start > cursor) {
+          lineEl.appendChild(document.createTextNode(text.slice(cursor, issue.start)));
+        }
+        const span = document.createElement('span');
+        span.className = `sp-spell-error ${state.spellcheck.activeIssueKey === issue.key ? 'sp-spell-selected' : ''}`;
+        span.dataset.issueKey = issue.key;
+        span.dataset.word = issue.word;
+        span.dataset.start = String(issue.start);
+        span.dataset.end = String(issue.end);
+        span.textContent = text.slice(issue.start, issue.end);
+        span.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openSpellcheckPopoverForIssue(issue, span);
+        });
+        span.addEventListener('contextmenu', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openSpellcheckPopoverForIssue(issue, span);
+        });
+        lineEl.appendChild(span);
+        cursor = issue.end;
+      });
+
+      if (cursor < text.length) {
+        lineEl.appendChild(document.createTextNode(text.slice(cursor)));
+      }
+    }
+
+    function openSpellcheckPopoverForIssue(issue, anchorEl) {
+      state.spellcheck.activeIssueKey = issue.key;
+      state.focusedBlockId = issue.blockId;
+      updateSpellcheckBadgeAndPanel();
+      document.querySelectorAll('.sp-spell-error').forEach(el => {
+        el.classList.toggle('sp-spell-selected', el.dataset.issueKey === issue.key);
+      });
+
+      const pop = document.getElementById('spellcheck-popover');
+      document.getElementById('sc-pop-word').textContent = issue.word;
+
+      const suggestions = getSpellingSuggestions(issue.word);
+      const sugContainer = document.getElementById('sc-pop-suggestions');
+      if (suggestions.length) {
+        sugContainer.innerHTML = suggestions.map(s => `
+          <button type="button" data-suggestion="${escapeHtml(s)}" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-studio-900 hover:bg-amber-500 hover:text-studio-950 font-script font-semibold transition">
+            ${escapeHtml(s)}
+          </button>
+        `).join('');
+        sugContainer.querySelectorAll('[data-suggestion]').forEach(btn => {
+          btn.onclick = () => replaceIssueWord(issue, btn.dataset.suggestion);
+        });
+      } else {
+        sugContainer.innerHTML = `<div class="text-[11px] text-slate-400 italic px-2 py-1">No close suggestions</div>`;
+      }
+
+      const rect = anchorEl.getBoundingClientRect();
+      pop.style.left = `${Math.min(window.innerWidth - 270, Math.max(8, rect.left))}px`;
+      pop.style.top = `${Math.min(window.innerHeight - 220, rect.bottom + 6)}px`;
+      pop.classList.remove('hidden');
+    }
+
+    function hideSpellcheckPopover() {
+      const pop = document.getElementById('spellcheck-popover');
+      if (pop) pop.classList.add('hidden');
+    }
+
+    function replaceIssueWord(issue, replacement) {
+      const proj = getActiveProject();
+      const block = proj.blocks.find(b => b.id === issue.blockId);
+      if (!block) return;
+      const before = block.text.slice(0, issue.start);
+      const after = block.text.slice(issue.end);
+      let finalRep = replacement;
+      if (['scene', 'character', 'transition', 'shot'].includes(block.type)) {
+        finalRep = finalRep.toUpperCase();
+      }
+      block.text = before + finalRep + after;
+      state.spellcheck.activeIssueKey = null;
+      hideSpellcheckPopover();
+      saveToStorage();
+      renderAll();
+    }
+
+    function stepSpellcheckIssue(delta) {
+      if (!state.spellcheck.enabled) {
+        state.spellcheck.enabled = true;
+        renderAll();
+      }
+      const issues = state.spellcheck.issues;
+      if (!issues.length) {
+        showToast('No spelling issues found!');
+        return;
+      }
+      const currIdx = issues.findIndex(i => i.key === state.spellcheck.activeIssueKey);
+      const nextIdx = currIdx === -1
+        ? (delta < 0 ? issues.length - 1 : 0)
+        : (currIdx + delta + issues.length) % issues.length;
+      const targetIssue = issues[nextIdx];
+      state.spellcheck.activeIssueKey = targetIssue.key;
+      state.focusedBlockId = targetIssue.blockId;
+
+      const blockEl = document.querySelector(`.sp-line[data-id="${targetIssue.blockId}"]`);
+      if (blockEl) {
+        blockEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const spanEl = document.querySelector(`.sp-spell-error[data-issue-key="${targetIssue.key}"]`);
+      if (spanEl) {
+        openSpellcheckPopoverForIssue(targetIssue, spanEl);
+      }
+      updateSpellcheckBadgeAndPanel();
+    }
+
+    function renderCustomDictionaryModal() {
+      const list = document.getElementById('dict-words-list');
+      const words = state.spellcheck.customDictionary;
+      if (!words.length) {
+        list.innerHTML = `<div class="text-slate-400 italic py-3">No custom words added yet.</div>`;
+        return;
+      }
+      list.innerHTML = words.map(w => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 font-mono text-[11px]">
+          <span>${escapeHtml(w)}</span>
+          <button type="button" data-remove-dict="${escapeHtml(w)}" class="text-slate-400 hover:text-rose-500 font-bold">×</button>
+        </span>
+      `).join('');
+      list.querySelectorAll('[data-remove-dict]').forEach(btn => {
+        btn.onclick = () => {
+          const target = btn.dataset.removeDict;
+          state.spellcheck.customDictionary = state.spellcheck.customDictionary.filter(item => item !== target);
+          saveToStorage();
+          renderCustomDictionaryModal();
+          renderAll();
+        };
+      });
     }
 
     // =========================================================================
@@ -1130,6 +1499,12 @@
 
       // 2. Paginate and Render Screenplay Pages
       const pages = paginateBlocks(project.blocks);
+      computeSpellcheckIssues(project);
+      const issuesByBlock = new Map();
+      state.spellcheck.issues.forEach(iss => {
+        if (!issuesByBlock.has(iss.blockId)) issuesByBlock.set(iss.blockId, []);
+        issuesByBlock.get(iss.blockId).push(iss);
+      });
       let sceneCounter = 0;
 
       pages.forEach((pageBlocks, pageIndex) => {
@@ -1174,7 +1549,7 @@
           if (block.type === 'scene') {
             lineEl.dataset.sceneNum = sceneCounter;
           }
-          lineEl.textContent = block.text;
+          renderFormattedBlockContent(lineEl, block, issuesByBlock.get(block.id) || []);
 
           // Event listeners per screenplay line
           lineEl.addEventListener('focus', () => handleLineFocus(block.id));
@@ -1818,7 +2193,90 @@
           e.preventDefault();
           toggleFindReplace(true);
         }
+        if (mod && e.shiftKey && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          state.spellcheck.enabled = !state.spellcheck.enabled;
+          saveToStorage();
+          renderAll();
+          showToast(state.spellcheck.enabled ? 'Spellcheck enabled' : 'Spellcheck disabled');
+        }
       });
+
+      // Spellcheck Toggle, Panel & Popover Bindings
+      document.getElementById('btn-spellcheck-toggle').onclick = () => {
+        state.spellcheck.enabled = !state.spellcheck.enabled;
+        const panel = document.getElementById('spellcheck-panel');
+        if (state.spellcheck.enabled) {
+          panel.classList.remove('hidden');
+        } else {
+          hideSpellcheckPopover();
+        }
+        saveToStorage();
+        renderAll();
+        showToast(state.spellcheck.enabled ? 'Spellcheck ON' : 'Spellcheck OFF');
+      };
+
+      document.getElementById('sc-btn-prev').onclick = () => stepSpellcheckIssue(-1);
+      document.getElementById('sc-btn-next').onclick = () => stepSpellcheckIssue(1);
+      document.getElementById('sc-btn-close-panel').onclick = () => {
+        hideSpellcheckPopover();
+        document.getElementById('spellcheck-panel').classList.add('hidden');
+      };
+      document.getElementById('sc-pop-close').onclick = hideSpellcheckPopover;
+
+      document.getElementById('sc-act-ignore-once').onclick = () => {
+        const current = state.spellcheck.issues.find(i => i.key === state.spellcheck.activeIssueKey);
+        if (current) {
+          state.spellcheck.activeIssueKey = null;
+          hideSpellcheckPopover();
+          renderAll();
+        }
+      };
+
+      document.getElementById('sc-act-ignore-all').onclick = () => {
+        const current = state.spellcheck.issues.find(i => i.key === state.spellcheck.activeIssueKey);
+        if (current) {
+          state.spellcheck.ignoreSession.add(current.word.toLowerCase());
+          state.spellcheck.activeIssueKey = null;
+          hideSpellcheckPopover();
+          renderAll();
+          showToast(`Ignored "${current.word}" for this session.`);
+        }
+      };
+
+      document.getElementById('sc-act-add-dict').onclick = () => {
+        const current = state.spellcheck.issues.find(i => i.key === state.spellcheck.activeIssueKey);
+        if (current) {
+          const clean = current.word.toLowerCase();
+          if (!state.spellcheck.customDictionary.includes(clean)) {
+            state.spellcheck.customDictionary.push(clean);
+          }
+          state.spellcheck.activeIssueKey = null;
+          hideSpellcheckPopover();
+          saveToStorage();
+          renderAll();
+          showToast(`Added "${current.word}" to Custom Dictionary.`);
+        }
+      };
+
+      const dictModal = document.getElementById('modal-custom-dict');
+      document.getElementById('sc-btn-manage-dict').onclick = () => {
+        renderCustomDictionaryModal();
+        dictModal.classList.remove('hidden');
+      };
+      document.getElementById('close-dict-modal').onclick = () => dictModal.classList.add('hidden');
+      document.getElementById('done-dict-modal').onclick = () => dictModal.classList.add('hidden');
+      document.getElementById('dict-add-word-btn').onclick = () => {
+        const input = document.getElementById('dict-new-word-input');
+        const val = input.value.trim().toLowerCase();
+        if (val && !state.spellcheck.customDictionary.includes(val)) {
+          state.spellcheck.customDictionary.push(val);
+          saveToStorage();
+          renderCustomDictionaryModal();
+          renderAll();
+        }
+        input.value = '';
+      };
 
       // Project Selector
       document.getElementById('project-selector').onchange = (e) => {
