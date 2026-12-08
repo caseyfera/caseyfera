@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScriptForge Studio — Professional Screenplay Editor</title>
+  <!-- Google Fonts: Courier Prime (Industry Standard Screenplay Font) & Inter for UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            script: ['"Courier Prime"', '"Courier New"', 'Courier', 'monospace'],
+          },
+          colors: {
+            studio: {
+              950: '#0d0f12',
+              900: '#14171c',
+              850: '#1a1e25',
+              800: '#222730',
+              700: '#2e3542',
+              600: '#424b5c',
+              accent: '#f59e0b',
+              accentHover: '#d97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* ==========================================================================
+       HOLLYWOOD SCREENPLAY FORMATTING RULES (8.5" x 11" US LETTER STANDARD)
+       - Page Width: 8.5in (816px @ 96dpi)
+       - Left Margin: 1.5in (144px) | Right Margin: 1.0in (96px)
+       - Top/Bottom Margins: 1.0in (96px)
+       - Printable Content Width: 6.0in (576px) -> ~60 chars at 12pt Courier (10 cpi)
+       ========================================================================== */
+
+    :root {
+      --page-width: 8.5in;
+      --page-height: 11in;
+      --margin-left: 1.5in;
+      --margin-right: 1.0in;
+      --margin-top: 1.0in;
+      --margin-bottom: 1.0in;
+      --content-width: 6.0in;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Custom sleek scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(120, 130, 145, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(120, 130, 145, 0.55);
+    }
+
+    /* Screenplay Paper Sheet Styling */
+    .script-page {
+      width: var(--page-width);
+      min-height: var(--page-height);
+      background-color: #ffffff;
+      color: #111111;
+      font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+      font-size: 12pt;
+      line-height: 1.05; /* Standard ~6 lines per inch in 12pt Courier */
+      padding: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+      position: relative;
+      margin: 0 auto 2rem auto;
+      box-sizing: border-box;
+      transition: transform 0.15s ease;
+    }
+
+    html:not(.dark) .script-page {
+      box-shadow: 0 12px 35px rgba(15, 23, 42, 0.12), 0 1px 4px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+
+    /* Page Number in Top Right (0.5in from top, 1.0in from right) - Hidden on Page 1 */
+    .page-header-number {
+      position: absolute;
+      top: 0.5in;
+      right: 1.0in;
+      font-family: 'Courier Prime', monospace;
+      font-size: 12pt;
+      color: #111111;
+      user-select: none;
+    }
+
+    /* ==========================================================================
+       SCREENPLAY ELEMENT STYLES & EXACT INDENTATIONS
+       ========================================================================== */
+    .sp-line {
+      position: relative;
+      outline: none;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      min-height: 1.25em;
+      border-radius: 2px;
+      transition: background-color 0.1s ease;
+    }
+
+    .sp-line:focus {
+      background-color: rgba(245, 158, 11, 0.08);
+    }
+
+    /* Active TTS / Table Read Line Highlighting */
+    .sp-line.tts-active-line {
+      background-color: rgba(245, 158, 11, 0.22) !important;
+      box-shadow: -4px 0 0 0 #f59e0b, 0 0 0 2px rgba(245, 158, 11, 0.35);
+      border-radius: 3px;
+    }
+
+    /* Hover Speaker / Read-From-Here Trigger on Screenplay Lines */
+    .sp-line-wrapper {
+      position: relative;
+    }
+    .sp-tts-play-btn {
+      position: absolute;
+      left: -0.38in;
+      top: 1px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      color: #d97706;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      cursor: pointer;
+      transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+      user-select: none;
+    }
+    .sp-line-wrapper:hover .sp-tts-play-btn,
+    .sp-line-wrapper.is-tts-playing .sp-tts-play-btn {
+      opacity: 1;
+    }
+    .sp-tts-play-btn:hover {
+      background: #f59e0b;
+      color: #0d0f12;
+      transform: scale(1.08);
+    }
+
+    .sp-line:empty::before {
+      content: attr(data-placeholder);
+      color: #a1a1aa;
+      pointer-events: none;
+      font-style: italic;
+    }
+
+    /* 1. SCENE HEADING (SLUGLINE)
+       Full width (0in offset from left margin), ALL CAPS, Bold optional, 2 blank lines before */
+    .sp-scene {
+      margin-top: 24pt;
+      margin-bottom: 12pt;
+      margin-left: 0;
+      width: 6.0in;
+      text-transform: uppercase;
+      font-weight: 700;
+      position: relative;
+    }
+    .sp-scene:first-child {
+      margin-top: 0;
+    }
+
+    /* Scene Numbers in Left and Right Margins when toggled */
+    .show-scene-numbers .sp-scene::before {
+      content: attr(data-scene-num);
+      position: absolute;
+      left: -0.65in;
+      top: 0;
+      font-weight: 700;
+      color: #333;
+    }
+    .show-scene-numbers .sp-scene::after {
+      content: attr(data-scene-num);
+      position: absolute;
+      right: -0.65in;
+      top: 0;
+      font-weight: 700;
+      color: #333;
+    }
+
+    /* 2. ACTION (SCENE DESCRIPTION)
+       Full width (6.0in), Sentence case, 1 blank line before */
+    .sp-action {
+      margin-top: 12pt;
+      margin-bottom: 0;
+      margin-left: 0;
+      width: 6.0in;
+    }
+    .sp-scene + .sp-action {
+      margin-top: 0;
+    }
+
+    /* 3. CHARACTER
+       Indented 2.2in from left text margin (3.7in from left edge of page), ALL CAPS, 1 blank line before */
+    .sp-character {
+      margin-top: 12pt;
+      margin-bottom: 0;
+      margin-left: 2.2in;
+      width: 3.8in;
+      text-transform: uppercase;
+    }
+
+    /* 4. PARENTHETICAL
+       Indented 1.6in from left text margin (3.1in from left edge), ~2.0in wide, lowercase */
+    .sp-parenthetical {
+      margin-top: 0;
+      margin-bottom: 0;
+      margin-left: 1.6in;
+      width: 2.2in;
+    }
+
+    /* 5. DIALOGUE
+       Indented 1.0in from left text margin (2.5in from left edge), 3.5in wide (~35 chars/line) */
+    .sp-dialogue {
+      margin-top: 0;
+      margin-bottom: 0;
+      margin-left: 1.0in;
+      width: 3.5in;
+    }
+
+    /* 6. TRANSITION
+       Right-aligned (or 4.0in from left margin), ALL CAPS, 1 blank line before & after */
+    .sp-transition {
+      margin-top: 12pt;
+      margin-bottom: 12pt;
+      margin-left: 4.0in;
+      width: 2.0in;
+      text-align: right;
+      text-transform: uppercase;
+    }
+
+    /* 7. SHOT
+       Full width, ALL CAPS, 1 blank line before */
+    .sp-shot {
+      margin-top: 12pt;
+      margin-bottom: 0;
+      margin-left: 0;
+      width: 6.0in;
+      text-transform: uppercase;
+    }
+
+    /* Title Page Layout (Standard WGA / Hollywood Format) */
+    .title-page-sheet {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .tp-center-block {
+      margin-top: 2.6in;
+      text-align: center;
+      width: 6.0in;
+    }
+    .tp-title {
+      font-weight: 700;
+      text-transform: uppercase;
+      text-decoration: underline;
+      margin-bottom: 24pt;
+    }
+    .tp-credit {
+      margin-bottom: 12pt;
+    }
+    .tp-author {
+      margin-bottom: 24pt;
+    }
+    .tp-source {
+      margin-bottom: 12pt;
+    }
+    .tp-bottom-block {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 6.0in;
+      margin-bottom: 0.2in;
+    }
+    .tp-contact {
+      text-align: left;
+      white-space: pre-line;
+    }
+    .tp-draft {
+      text-align: right;
+      white-space: pre-line;
+    }
+
+    /* ==========================================================================
+       PRINT & PDF EXPORT STYLES (@media print)
+       Hides all studio UI chrome and prints crisp 8.5 x 11in screenplay pages
+       ========================================================================== */
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #workspace-container, #editor-scroll-area {
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+      #pages-wrapper {
+        transform: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .script-page {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+        width: 8.5in !important;
+        height: 11in !important;
+        min-height: 11in !important;
+      }
+      .script-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .sp-line:focus {
+        background-color: transparent !important;
+      }
+      .sp-line:empty::before {
+        content: "" !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-studio-950 dark:text-slate-100 h-screen flex flex-col select-none">
+
+  <!-- ========================================================================
+       TOP STUDIO HEADER & MENU BAR
+       ======================================================================== -->
+  <header class="no-print h-13 bg-white dark:bg-studio-900 border-b border-slate-200 dark:border-studio-800 px-3 py-2 flex items-center justify-between gap-2 z-30 shrink-0">
+    <!-- Left: Brand & Script Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center text-studio-950 font-bold shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/>
+          </svg>
+        </div>
+        <span class="font-bold tracking-tight text-sm hidden sm:inline">ScriptForge</span>
+      </div>
+
+      <div class="h-5 w-px bg-slate-200 dark:bg-studio-700"></div>
+
+      <!-- Project Selector / Title -->
+      <div class="flex items-center gap-1.5 min-w-0">
+        <select id="project-selector" class="bg-slate-100 dark:bg-studio-800 text-xs sm:text-sm font-medium rounded-lg px-2.5 py-1.5 border border-slate-200 dark:border-studio-700 focus:outline-none focus:border-amber-500 max-w-[160px] sm:max-w-[240px] truncate cursor-pointer">
+        </select>
+        <button id="btn-new-script" title="Create New Screenplay" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-800 transition" aria-label="New Script">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </button>
+      </div>
+
+      <span id="save-status" class="hidden md:inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Saved
+      </span>
+    </div>
+
+    <!-- Center: Quick Action Pills -->
+    <div class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-studio-850 p-1 rounded-xl border border-slate-200 dark:border-studio-800">
+      <button id="btn-title-page" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Title Page
+      </button>
+      <button id="btn-toggle-title-preview" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition text-slate-600 dark:text-slate-300" title="Show/Hide Title Page in Document">
+        Show Cover
+      </button>
+      <button id="btn-toggle-scene-nums" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition text-slate-600 dark:text-slate-300" title="Toggle Shooting Script Scene Numbers">
+        Scene #
+      </button>
+      <button id="btn-find-replace" class="px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-studio-700 transition text-slate-600 dark:text-slate-300 flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        Find
+      </button>
+    </div>
+
+    <!-- Right: Table Read TTS, Import/Export, Print PDF, Shortcuts, Theme -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Table Read TTS Trigger -->
+      <button id="btn-table-read-toggle" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-studio-950 border border-amber-500/30 transition flex items-center gap-1.5" title="Open Table Read (Text-to-Speech) Studio">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+        <span class="hidden sm:inline">Table Read</span>
+      </button>
+
+      <!-- Import Dropdown/Button -->
+      <label for="file-import-input" class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 border border-slate-200 dark:border-studio-700 transition flex items-center gap-1.5" title="Import .fountain, .txt, or .json">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="hidden sm:inline">Import</span>
+      </label>
+      <input id="file-import-input" type="file" accept=".fountain,.txt,.json" class="hidden" />
+
+      <!-- Export Menu Trigger -->
+      <div class="relative" id="export-dropdown-wrapper">
+        <button id="btn-export-menu" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 border border-slate-200 dark:border-studio-700 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">Export</span>
+          <svg class="w-3 h-3 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div id="export-menu" class="hidden absolute right-0 mt-1.5 w-52 rounded-xl bg-white dark:bg-studio-800 shadow-xl border border-slate-200 dark:border-studio-700 py-1.5 z-50 text-xs">
+          <button data-export="pdf" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 flex items-center justify-between font-medium text-amber-600 dark:text-amber-400">
+            <span>Print / Save as PDF</span>
+            <span class="text-[10px] opacity-75">⌘P</span>
+          </button>
+          <button data-export="fountain" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 flex items-center justify-between">
+            <span>Fountain Screenplay</span>
+            <span class="text-[10px] opacity-60">.fountain</span>
+          </button>
+          <button data-export="txt" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 flex items-center justify-between">
+            <span>Formatted Plain Text</span>
+            <span class="text-[10px] opacity-60">.txt</span>
+          </button>
+          <button data-export="json" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 flex items-center justify-between">
+            <span>ScriptForge Backup</span>
+            <span class="text-[10px] opacity-60">.json</span>
+          </button>
+          <div class="my-1 border-t border-slate-200 dark:border-studio-700"></div>
+          <button id="btn-load-sample" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-studio-700 text-slate-500 dark:text-slate-400">
+            Load Sample Screenplay
+          </button>
+        </div>
+      </div>
+
+      <!-- Print / PDF Direct Button -->
+      <button id="btn-print-pdf" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-studio-950 transition shadow-sm flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        <span class="hidden md:inline">PDF</span>
+      </button>
+
+      <!-- Keyboard Shortcuts Modal Trigger -->
+      <button id="btn-shortcuts" title="Keyboard Shortcuts & Formatting Guide" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-800 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </button>
+
+      <!-- Dark/Light Theme Toggle -->
+      <button id="btn-theme-toggle" title="Toggle Studio Light/Dark Theme" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-800 transition">
+        <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       ELEMENT FORMATTING TOOLBAR (HOLLYWOOD ELEMENT SELECTOR)
+       ======================================================================== -->
+  <div class="no-print bg-slate-50 dark:bg-studio-850 border-b border-slate-200 dark:border-studio-800 px-3 py-1.5 flex items-center justify-between gap-2 z-20 shrink-0 overflow-x-auto">
+    <!-- Left Sidebar Toggle + Element Type Buttons -->
+    <div class="flex items-center gap-1.5">
+      <button id="btn-toggle-left" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-studio-700 transition" title="Toggle Scene Navigator">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h14"/></svg>
+      </button>
+
+      <div class="h-4 w-px bg-slate-300 dark:bg-studio-700 mx-0.5"></div>
+
+      <!-- 7 Standard Screenplay Element Buttons -->
+      <div id="element-toolbar" class="flex items-center gap-1">
+        <button data-type="scene" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Scene Heading (⌘1)">
+          Scene Heading
+        </button>
+        <button data-type="action" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Action / Description (⌘2)">
+          Action
+        </button>
+        <button data-type="character" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Character Name (⌘3)">
+          Character
+        </button>
+        <button data-type="parenthetical" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Parenthetical (⌘4)">
+          Parenthetical
+        </button>
+        <button data-type="dialogue" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Dialogue (⌘5)">
+          Dialogue
+        </button>
+        <button data-type="transition" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Transition (⌘6)">
+          Transition
+        </button>
+        <button data-type="shot" class="el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap" title="Camera Shot (⌘7)">
+          Shot
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Zoom Control & Stats Sidebar Toggle -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="hidden sm:flex items-center gap-1 bg-white dark:bg-studio-800 border border-slate-200 dark:border-studio-700 rounded-lg px-2 py-0.5 text-xs">
+        <button id="btn-zoom-out" class="hover:text-amber-500 px-1 font-bold" title="Zoom Out">−</button>
+        <span id="zoom-label" class="w-10 text-center font-mono text-[11px]">100%</span>
+        <button id="btn-zoom-in" class="hover:text-amber-500 px-1 font-bold" title="Zoom In">+</button>
+      </div>
+
+      <button id="btn-toggle-right" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-studio-700 transition" title="Toggle Characters & Script Stats">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       FIND & REPLACE BAR (COLLAPSIBLE)
+       ======================================================================== -->
+  <div id="find-replace-bar" class="no-print hidden bg-white dark:bg-studio-800 border-b border-slate-200 dark:border-studio-700 px-4 py-2 flex flex-wrap items-center justify-center gap-2 z-20 text-xs">
+    <input id="find-input" type="text" placeholder="Find in script..." class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-900 border border-slate-300 dark:border-studio-600 focus:outline-none focus:border-amber-500 w-44" />
+    <input id="replace-input" type="text" placeholder="Replace with..." class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-900 border border-slate-300 dark:border-studio-600 focus:outline-none focus:border-amber-500 w-44" />
+    <button id="btn-find-next" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-studio-700 hover:bg-slate-300 dark:hover:bg-studio-600 font-medium">Find Next</button>
+    <button id="btn-replace-one" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-studio-700 hover:bg-slate-300 dark:hover:bg-studio-600 font-medium">Replace</button>
+    <button id="btn-replace-all" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold">Replace All</button>
+    <span id="find-status" class="text-slate-500 dark:text-slate-400 ml-1"></span>
+    <button id="btn-close-find" class="ml-2 p-1 text-slate-400 hover:text-slate-200">✕</button>
+  </div>
+
+  <!-- ========================================================================
+       TABLE READ AUDIO BAR (TEXT-TO-SPEECH PLAYBACK CONTROLS)
+       ======================================================================== -->
+  <div id="tts-audio-bar" class="no-print hidden bg-white/95 dark:bg-studio-900/95 backdrop-blur-md border-b border-amber-500/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 text-xs shadow-sm">
+    <!-- Left: Transport Controls (Prev, Play/Pause, Stop, Next) & Active Speaker Badge -->
+    <div class="flex items-center gap-1.5">
+      <button id="tts-btn-prev" title="Previous Element" class="p-1.5 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 transition">
+        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+      </button>
+
+      <button id="tts-btn-play-pause" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold transition flex items-center gap-1.5 shadow-xs">
+        <svg id="tts-icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="tts-icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <span id="tts-play-label">Play</span>
+      </button>
+
+      <button id="tts-btn-stop" title="Stop Table Read" class="p-1.5 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-rose-500/20 hover:text-rose-500 transition">
+        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg>
+      </button>
+
+      <button id="tts-btn-next" title="Next Element" class="p-1.5 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 transition">
+        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+      </button>
+
+      <div class="h-4 w-px bg-slate-200 dark:bg-studio-700 mx-1"></div>
+
+      <!-- Current Speaker / Status Indicator -->
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 max-w-[200px]">
+        <span id="tts-live-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+        <span id="tts-now-speaking" class="font-script font-bold truncate text-[11px]">Ready for Table Read</span>
+      </div>
+    </div>
+
+    <!-- Center / Right: Mode Selector, Speed, Smart Toggles & Voice Cast Modal Button -->
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Reading Mode -->
+      <div class="flex items-center gap-1">
+        <label for="tts-mode-select" class="text-[11px] text-slate-500 dark:text-slate-400 hidden xl:inline">Mode:</label>
+        <select id="tts-mode-select" class="bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-studio-700 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-amber-500 cursor-pointer">
+          <option value="full">Full Script</option>
+          <option value="dialogue-action">Dialogue & Action Only</option>
+          <option value="from-cursor">From Cursor</option>
+        </select>
+      </div>
+
+      <!-- Speech Rate -->
+      <div class="flex items-center gap-1">
+        <label for="tts-rate-select" class="text-[11px] text-slate-500 dark:text-slate-400 hidden xl:inline">Speed:</label>
+        <select id="tts-rate-select" class="bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-studio-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:border-amber-500 cursor-pointer">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.15">1.15x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+
+      <!-- Smart Screenplay Speech Toggles -->
+      <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-studio-700 cursor-pointer select-none" title="Speak character names aloud before their dialogue">
+        <input id="tts-opt-char-names" type="checkbox" class="accent-amber-500 rounded" />
+        <span class="text-[11px]">Read Char Names</span>
+      </label>
+
+      <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-studio-700 cursor-pointer select-none" title="Speak parenthetical acting cues aloud">
+        <input id="tts-opt-parentheticals" type="checkbox" checked class="accent-amber-500 rounded" />
+        <span class="text-[11px]">Parentheticals</span>
+      </label>
+
+      <!-- Per-Character Voice Casting Modal Trigger -->
+      <button id="btn-open-voice-cast" class="px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500 hover:text-white border border-indigo-500/30 font-semibold transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Voice Cast</span>
+      </button>
+
+      <button id="tts-btn-close-bar" class="p-1 text-slate-400 hover:text-slate-200" title="Close Table Read Bar">✕</button>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       PER-CHARACTER VOICE CASTING MODAL
+       ======================================================================== -->
+  <div id="modal-voice-cast" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-studio-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <span>Table Read Voice Casting</span>
+            <span class="text-[11px] font-normal px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">Web Speech API</span>
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Assign distinct system voices, pitch, and pacing to your Narrator and each speaking character.</p>
+        </div>
+        <button id="close-voice-cast-modal" class="text-slate-400 hover:text-slate-200 p-1">✕</button>
+      </div>
+
+      <div class="flex items-center justify-between my-3 pb-2 border-b border-slate-200 dark:border-studio-800 text-xs">
+        <span id="voice-cast-available-count" class="text-slate-500 dark:text-slate-400">Detecting system voices...</span>
+        <button id="btn-auto-cast-voices" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-studio-800 hover:bg-amber-500 hover:text-studio-950 font-medium transition">
+          Auto-Assign Varied Cast
+        </button>
+      </div>
+
+      <div id="voice-cast-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+        <!-- Populated dynamically with Narrator + all detected screenplay characters -->
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-200 dark:border-studio-800 flex justify-end gap-2">
+        <button id="done-voice-cast-modal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-studio-950">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       CUSTOM TOAST NOTIFICATION & NEW PROJECT MODAL
+       ======================================================================== -->
+  <div id="toast-container" class="no-print fixed bottom-10 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="modal-new-project" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-studio-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <h2 class="text-base font-bold mb-2">New Screenplay Project</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Start a blank industry-formatted screenplay or load the sample sci-fi thriller script.</p>
+      <input id="new-project-title-input" type="text" placeholder="Screenplay Title (e.g., MIDNIGHT EXPRESS)" class="w-full px-3 py-2 rounded-lg bg-slate-100 dark:bg-studio-850 border border-slate-300 dark:border-studio-700 font-script uppercase text-xs mb-4 focus:outline-none focus:border-amber-500" />
+      <div class="flex justify-end gap-2 text-xs">
+        <button id="cancel-new-project" class="px-3.5 py-2 rounded-lg bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700">Cancel</button>
+        <button id="confirm-new-project" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-studio-950 font-semibold">Create Blank Script</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       APPLICATION LOGIC & HOLLYWOOD SCREENPLAY ENGINE
+       ======================================================================== -->
+  <script>
+    /**
+     * ScriptForge Studio — Core Screenplay Engine
+     * Implements standard WGA / Hollywood formatting rules, pagination (~54 lines/page),
+     * smart Enter/Tab transitions, live autocomplete, Fountain parser/exporter, and stats.
+     */
+
+    const ELEMENT_TYPES = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot'];
+
+    const ELEMENT_META = {
+      scene: {
+        label: 'Scene Heading',
+        placeholder: 'INT. LOCATION - DAY',
+        hint: 'Press Enter for Action • Tab to cycle element',
+        nextOnEnter: 'action',
+        lineWeight: 2.5
+      },
+      action: {
+        label: 'Action',
+        placeholder: 'Describe the visual action happening on screen...',
+        hint: 'Press Enter for Action • Tab for Character',
+        nextOnEnter: 'action',
+        lineWeight: 1.4
+      },
+      character: {
+        label: 'Character',
+        placeholder: 'CHARACTER NAME',
+        hint: 'Press Enter for Dialogue • Type ( for Parenthetical',
+        nextOnEnter: 'dialogue',
+        lineWeight: 1.8
+      },
+      parenthetical: {
+        label: 'Parenthetical',
+        placeholder: '(beat)',
+        hint: 'Press Enter for Dialogue',
+        nextOnEnter: 'dialogue',
+        lineWeight: 1.0
+      },
+      dialogue: {
+        label: 'Dialogue',
+        placeholder: 'Character speaks...',
+        hint: 'Press Enter for Action • Tab for Character',
+        nextOnEnter: 'action',
+        lineWeight: 1.3
+      },
+      transition: {
+        label: 'Transition',
+        placeholder: 'CUT TO:',
+        hint: 'Press Enter for Scene Heading',
+        nextOnEnter: 'scene',
+        lineWeight: 2.2
+      },
+      shot: {
+        label: 'Shot',
+        placeholder: 'ANGLE ON - SUBJECT',
+        hint: 'Press Enter for Action',
+        nextOnEnter: 'action',
+        lineWeight: 1.8
+      }
+    };
+
+    const SCENE_PREFIXES = ['INT. ', 'EXT. ', 'INT./EXT. ', 'EXT./INT. ', 'I/E. '];
+    const TIME_OF_DAY = [' - DAY', ' - NIGHT', ' - CONTINUOUS', ' - LATER', ' - MOMENTS LATER', ' - DAWN', ' - DUSK', ' - MORNING', ' - EVENING'];
+    const TRANSITIONS_LIST = ['CUT TO:', 'SMASH CUT TO:', 'MATCH CUT TO:', 'DISSOLVE TO:', 'FADE IN:', 'FADE OUT.', 'FADE TO BLACK.', 'TIME CUT:', 'INTERCUT WITH:'];
+    const CHAR_EXTENSIONS = [' (V.O.)', ' (O.S.)', ' (O.C.)', " (CONT'D)", ' (FILTERED)'];
+    const SHOTS_LIST = ['ANGLE ON ', 'CLOSE ON ', 'EXTREME CLOSE UP ', 'POV ', 'INSERT - ', 'WIDE SHOT ', 'TRACKING SHOT '];
+
+    // Rich Sample Screenplay for immediate demonstration
+    const SAMPLE_SCRIPT = {
+      id: 'sample-chronos',
+      titlePage: {
+        title: 'THE CHRONOS ARCHIVE',
+        credit: 'Written by',
+        author: 'Elena Vance',
+        source: 'Based on an original story by Marcus Reed',
+        contact: 'Vance Literary Management\n9200 Sunset Blvd, Suite 800\nLos Angeles, CA 90069',
+        draft: 'Shooting Draft\nDecember 2026'
+      },
+      showTitlePage: true,
+      showSceneNumbers: false,
+      blocks: [
+        { id: 'b1', type: 'transition', text: 'FADE IN:' },
+        { id: 'b2', type: 'scene', text: 'INT. OBSERVATORY VAULT - NIGHT' },
+        { id: 'b3', type: 'action', text: 'Rain lashes against towering arched stained-glass windows. Dust motes dance inside a single shaft of amber emergency light.' },
+        { id: 'b4', type: 'action', text: 'DR. ARIS THORNE (40s), sharp-eyed, tweed coat soaked at the shoulders, kneels beside an open brass chronometer built into the floor.' },
+        { id: 'b5', type: 'character', text: 'ARIS' },
+        { id: 'b6', type: 'parenthetical', text: '(whispering into recorder)' },
+        { id: 'b7', type: 'dialogue', text: 'Timestamp 03:14. The harmonic resonance has shifted three degrees west. Whoever built this vault knew we would look.' },
+        { id: 'b8', type: 'action', text: 'A heavy iron door GROANS open across the chamber. Footsteps echo deliberately across the marble.' },
+        { id: 'b9', type: 'character', text: 'CLAIRE (O.S.)' },
+        { id: 'b10', type: 'dialogue', text: 'You promised me you were done chasing ghosts, Aris.' },
+        { id: 'b11', type: 'action', text: 'CLAIRE VALE (30s), composed, holding a silver case, steps out of the shadows.' },
+        { id: 'b12', type: 'character', text: 'ARIS' },
+        { id: 'b13', type: 'dialogue', text: 'Ghosts do not leave calibrated blueprints inside the Greenwich meridian, Claire.' },
+        { id: 'b14', type: 'shot', text: 'INSERT - THE BRASS CHRONOMETER' },
+        { id: 'b15', type: 'action', text: 'Three concentric rings click into alignment. A faint blue luminescence pulses from the center dial.' },
+        { id: 'b16', type: 'character', text: 'CLAIRE' },
+        { id: 'b17', type: 'parenthetical', text: '(stepping closer)' },
+        { id: 'b18', type: 'dialogue', text: 'If you trigger the sequence before the solstice, every receiver in the network lights up.' },
+        { id: 'b19', type: 'character', text: 'ARIS' },
+        { id: 'b20', type: 'dialogue', text: 'Good. Let them watch.' },
+        { id: 'b21', type: 'transition', text: 'SMASH CUT TO:' },
+        { id: 'b22', type: 'scene', text: 'EXT. LONDON ROOFTOP - CONTINUOUS' },
+        { id: 'b23', type: 'action', text: 'Thunder cracks over the Thames. Across the river, an identical spire flashes with a pulse of sapphire light.' },
+        { id: 'b24', type: 'character', text: 'DISPATCH (V.O.)' },
+        { id: 'b25', type: 'dialogue', text: 'All units, we have an anomalous signal spike in Sector Four. Lock down the perimeter.' },
+        { id: 'b26', type: 'transition', text: 'FADE OUT.' }
+      ]
+    };
+
+    // Application State
+    let state = {
+      projects: [],
+      activeProjectId: null,
+      focusedBlockId: null,
+      zoom: 1.0,
+      autocompleteItems: [],
+      autocompleteIndex: 0,
+      // TTS / Table Read State
+      tts: {
+        isPlaying: false,
+        isPaused: false,
+        activeBlockId: null,
+        rate: 1.0,
+        mode: 'full', // 'full' | 'dialogue-action' | 'from-cursor'
+        readCharacterNames: false,
+        readParentheticals: true,
+        voices: [],
+        castMap: {} // { NARRATOR: { voiceURI, pitch, rate }, ARIS: { voiceURI, pitch, rate }, ... }
+      }
+    };
+
+    // =========================================================================
+    // INITIALIZATION & STORAGE
+    // =========================================================================
+    function initApp() {
+      loadFromStorage();
+      if (!state.projects.length) {
+        state.projects.push(JSON.parse(JSON.stringify(SAMPLE_SCRIPT)));
+        state.activeProjectId = SAMPLE_SCRIPT.id;
+        saveToStorage();
+      }
+      initTTSVoices();
+      renderProjectSelector();
+      renderAll();
+      bindGlobalEvents();
+    }
+
+    function getActiveProject() {
+      return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    }
+
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem('scriptforge_studio_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+            state.projects = parsed.projects;
+            state.activeProjectId = parsed.activeProjectId || parsed.projects[0].id;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load storage:', e);
+      }
+    }
+
+    let saveTimeout = null;
+    function saveToStorage() {
+      const statusEl = document.getElementById('save-status');
+      if (statusEl) {
+        statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Saving...';
+      }
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        try {
+          localStorage.setItem('scriptforge_studio_v1', JSON.stringify({
+            projects: state.projects,
+            activeProjectId: state.activeProjectId
+          }));
+          if (statusEl) {
+            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Saved';
+          }
+        } catch (e) {
+          showToast('Local storage full — consider exporting a JSON backup.', 'error');
+        }
+      }, 250);
+    }
+
+    // =========================================================================
+    // PAGINATION & RENDER ENGINE (8.5" x 11" PAGES, ~54 LINES PER PAGE)
+    // =========================================================================
+    function estimateBlockLines(block) {
+      const text = block.text || '';
+      const charsPerLine = block.type === 'dialogue' ? 35 : (block.type === 'parenthetical' ? 24 : 58);
+      const wrappedLines = Math.max(1, Math.ceil(text.length / charsPerLine));
+      const spacingBefore = (block.type === 'scene') ? 2 : (['action', 'character', 'transition', 'shot'].includes(block.type) ? 1 : 0);
+      return wrappedLines + spacingBefore;
+    }
+
+    function paginateBlocks(blocks) {
+      const MAX_LINES_PER_PAGE = 53; // Industry standard ~52-55 lines per 8.5x11 page
+      const pages = [[]];
+      let currentLines = 0;
+
+      blocks.forEach((block, idx) => {
+        const needed = estimateBlockLines(block);
+        // Orphan protection: never leave a Scene Heading or Character alone at bottom of page
+        const isHeadingOrChar = block.type === 'scene' || block.type === 'character';
+        const nextBlock = blocks[idx + 1];
+        const nextNeeded = nextBlock ? estimateBlockLines(nextBlock) : 0;
+
+        if (currentLines > 0 && (currentLines + needed > MAX_LINES_PER_PAGE || (isHeadingOrChar && currentLines + needed + nextNeeded > MAX_LINES_PER_PAGE))) {
+          pages.push([]);
+          currentLines = 0;
+        }
+        pages[pages.length - 1].push(block);
+        currentLines += needed;
+      });
+
+      return pages;
+    }
+
+    function renderAll() {
+      const project = getActiveProject();
+      if (!project) return;
+
+      const wrapper = document.getElementById('pages-wrapper');
+      const activeId = state.focusedBlockId;
+      const caretOffset = saveCaretOffset();
+
+      wrapper.innerHTML = '';
+
+      // 1. Render Title Page if enabled
+      if (project.showTitlePage) {
+        const tp = project.titlePage;
+        const titleSheet = document.createElement('div');
+        titleSheet.className = 'script-page title-page-sheet cursor-pointer';
+        titleSheet.title = 'Click to edit Title Page';
+        titleSheet.onclick = () => openTitlePageModal();
+        titleSheet.innerHTML = `
+          <div class="tp-center-block">
+            <div class="tp-title">${escapeHtml(tp.title || 'UNTITLED SCREENPLAY')}</div>
+            <div class="tp-credit">${escapeHtml(tp.credit || 'Written by')}</div>
+            <div class="tp-author">${escapeHtml(tp.author || 'Author Name')}</div>
+            ${tp.source ? `<div class="tp-source">${escapeHtml(tp.source)}</div>` : ''}
+          </div>
+          <div class="tp-bottom-block">
+            <div class="tp-contact">${escapeHtml(tp.contact || '')}</div>
+            <div class="tp-draft">${escapeHtml(tp.draft || '')}</div>
+          </div>
+        `;
+        wrapper.appendChild(titleSheet);
+      }
+
+      // 2. Paginate and Render Screenplay Pages
+      const pages = paginateBlocks(project.blocks);
+      let sceneCounter = 0;
+
+      pages.forEach((pageBlocks, pageIndex) => {
+        const pageNum = pageIndex + 1;
+        const pageDiv = document.createElement('div');
+        pageDiv.className = `script-page ${project.showSceneNumbers ? 'show-scene-numbers' : ''}`;
+        pageDiv.dataset.page = pageNum;
+
+        // Industry rule: Page numbers appear top-right starting on Page 2
+        if (pageNum > 1) {
+          const numHeader = document.createElement('div');
+          numHeader.className = 'page-header-number';
+          numHeader.textContent = `${pageNum}.`;
+          pageDiv.appendChild(numHeader);
+        }
+
+        pageBlocks.forEach(block => {
+          if (block.type === 'scene') sceneCounter++;
+
+          const lineWrapper = document.createElement('div');
+          lineWrapper.className = `sp-line-wrapper ${state.tts.activeBlockId === block.id ? 'is-tts-playing' : ''}`;
+
+          // Quick "Read from Here" Speaker Button in Margin
+          const playLineBtn = document.createElement('button');
+          playLineBtn.type = 'button';
+          playLineBtn.className = 'sp-tts-play-btn no-print';
+          playLineBtn.title = 'Table Read from this line';
+          playLineBtn.innerHTML = `<svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+          playLineBtn.onmousedown = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            startTableReadFrom(block.id);
+          };
+
+          const lineEl = document.createElement('div');
+          lineEl.className = `sp-line sp-${block.type} ${state.tts.activeBlockId === block.id ? 'tts-active-line' : ''}`;
+          lineEl.contentEditable = 'true';
+          lineEl.spellcheck = true;
+          lineEl.dataset.id = block.id;
+          lineEl.dataset.type = block.type;
+          lineEl.dataset.placeholder = ELEMENT_META[block.type].placeholder;
+          if (block.type === 'scene') {
+            lineEl.dataset.sceneNum = sceneCounter;
+          }
+          lineEl.textContent = block.text;
+
+          // Event listeners per screenplay line
+          lineEl.addEventListener('focus', () => handleLineFocus(block.id));
+          lineEl.addEventListener('input', (e) => handleLineInput(e, block.id));
+          lineEl.addEventListener('keydown', (e) => handleLineKeyDown(e, block.id));
+          lineEl.addEventListener('paste', (e) => handleLinePaste(e, block.id));
+
+          lineWrapper.appendChild(playLineBtn);
+          lineWrapper.appendChild(lineEl);
+          pageDiv.appendChild(lineWrapper);
+        });
+
+        wrapper.appendChild(pageDiv);
+      });
+
+      // Restore focus & caret position
+      if (activeId) {
+        const target = wrapper.querySelector(`[data-id="${activeId}"]`);
+        if (target) {
+          target.focus();
+          restoreCaretOffset(target, caretOffset);
+        }
+      }
+
+      updateToggleButtonsUI(project);
+      updateToolbarState();
+      updateSidebarsAndStats(pages.length);
+    }
+
+    // =========================================================================
+    // SMART INPUT, AUTO-DETECTION & KEYBOARD FLOW (ENTER / TAB)
+    // =========================================================================
+    function handleLineFocus(blockId) {
+      state.focusedBlockId = blockId;
+      updateToolbarState();
+    }
+
+    function handleLineInput(e, blockId) {
+      const project = getActiveProject();
+      const block = project.blocks.find(b => b.id === blockId);
+      if (!block) return;
+
+      const el = e.target;
+      let rawText = el.textContent;
+      const upperText = rawText.toUpperCase();
+
+      // Automatic Element Recognition Rules
+      let typeChanged = false;
+
+      // Rule 1: Action starting with INT. / EXT. / INT./EXT. -> Scene Heading
+      if (block.type === 'action' && /^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)\s/i.test(rawText)) {
+        block.type = 'scene';
+        typeChanged = true;
+      }
+      // Rule 2: Action or Character ending with TO: or FADE OUT. -> Transition
+      else if ((block.type === 'action' || block.type === 'character') && (/^[A-Z\s]+TO:$/.test(upperText.trim()) || /^FADE (IN:|OUT\.|TO BLACK\.)$/.test(upperText.trim()))) {
+        block.type = 'transition';
+        typeChanged = true;
+      }
+      // Rule 3: Typing '(' at start of Dialogue -> Parenthetical
+      else if (block.type === 'dialogue' && rawText.startsWith('(')) {
+        block.type = 'parenthetical';
+        typeChanged = true;
+      }
+
+      // Enforce Hollywood Casing Rules
+      if (['scene', 'character', 'transition', 'shot'].includes(block.type)) {
+        block.text = rawText.toUpperCase();
+      } else {
+        block.text = rawText;
+      }
+
+      saveToStorage();
+      updateAutocomplete(el, block);
+
+      // Re-render if type changed or pagination boundary crossed
+      if (typeChanged) {
+        renderAll();
+      } else {
+        // Lightweight stats update without losing IME/selection
+        const pages = paginateBlocks(project.blocks);
+        const renderedPagesCount = document.querySelectorAll('#pages-wrapper .script-page:not(.title-page-sheet)').length;
+        if (pages.length !== renderedPagesCount) {
+          renderAll();
+        } else {
+          updateSidebarsAndStats(pages.length);
+        }
+      }
+    }
+
+    function handleLineKeyDown(e, blockId) {
+      const project = getActiveProject();
+      const idx = project.blocks.findIndex(b => b.id === blockId);
+      if (idx === -1) return;
+      const block = project.blocks[idx];
+
+      // Handle Autocomplete Navigation if open
+      const acPopup = document.getElementById('autocomplete-popup');
+      if (!acPopup.classList.contains('hidden')) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          state.autocompleteIndex = (state.autocompleteIndex + 1) % state.autocompleteItems.length;
+          renderAutocompleteList();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.autocompleteIndex = (state.autocompleteIndex - 1 + state.autocompleteItems.length) % state.autocompleteItems.length;
+          renderAutocompleteList();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          applyAutocompleteSelection(state.autocompleteItems[state.autocompleteIndex]);
+          return;
+        }
+        if (e.key === 'Escape') {
+          hideAutocomplete();
+          return;
+        }
+      }
+
+      // TAB: Cycle through Screenplay Element Types (Standard Final Draft / WriterDuet behavior)
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const currentTypeIdx = ELEMENT_TYPES.indexOf(block.type);
+        const dir = e.shiftKey ? -1 : 1;
+        // Smart cycle order: Action <-> Character <-> Parenthetical <-> Dialogue <-> Scene <-> Transition <-> Shot
+        const smartOrder = ['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition', 'shot'];
+        const nextIdx = (smartOrder.indexOf(block.type) + dir + smartOrder.length) % smartOrder.length;
+        setBlockType(blockId, smartOrder[nextIdx]);
+        return;
+      }
+
+      // ENTER: Smart Screenplay Element Transition
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        hideAutocomplete();
+
+        // Auto-close parenthetical if missing closing ')'
+        if (block.type === 'parenthetical' && block.text.trim() && !block.text.trim().endsWith(')')) {
+          block.text = block.text.trim() + ')';
+        }
+
+        // If pressing Enter on an empty Character or Dialogue line, convert to Action
+        if (!block.text.trim() && (block.type === 'character' || block.type === 'dialogue' || block.type === 'parenthetical')) {
+          setBlockType(blockId, 'action');
+          return;
+        }
+
+        // Determine smart next element type
+        let nextType = ELEMENT_META[block.type].nextOnEnter;
+
+        // If current is Dialogue and previous speaker existed, check if user wants another Character or Action
+        const newBlock = {
+          id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          type: nextType,
+          text: ''
+        };
+
+        project.blocks.splice(idx + 1, 0, newBlock);
+        state.focusedBlockId = newBlock.id;
+        saveToStorage();
+        renderAll();
+        return;
+      }
+
+      // BACKSPACE on empty line: Merge / Delete block and focus previous
+      if (e.key === 'Backspace' && block.text === '' && project.blocks.length > 1) {
+        e.preventDefault();
+        hideAutocomplete();
+        const prevBlock = project.blocks[Math.max(0, idx - 1)];
+        project.blocks.splice(idx, 1);
+        state.focusedBlockId = prevBlock.id;
+        saveToStorage();
+        renderAll();
+        setCaretToEnd(prevBlock.id);
+        return;
+      }
+
+      // ARROW UP / DOWN between blocks at boundaries
+      if (e.key === 'ArrowUp' && idx > 0) {
+        const offset = saveCaretOffset();
+        if (offset === 0) {
+          e.preventDefault();
+          const prevId = project.blocks[idx - 1].id;
+          state.focusedBlockId = prevId;
+          const prevEl = document.querySelector(`[data-id="${prevId}"]`);
+          if (prevEl) {
+            prevEl.focus();
+            setCaretToEnd(prevId);
+          }
+        }
+      }
+      if (e.key === 'ArrowDown' && idx < project.blocks.length - 1) {
+        const offset = saveCaretOffset();
+        if (offset >= block.text.length) {
+          e.preventDefault();
+          const nextId = project.blocks[idx + 1].id;
+          state.focusedBlockId = nextId;
+          const nextEl = document.querySelector(`[data-id="${nextId}"]`);
+          if (nextEl) {
+            nextEl.focus();
+            restoreCaretOffset(nextEl, 0);
+          }
+        }
+      }
+    }
+
+    function handleLinePaste(e, blockId) {
+      e.preventDefault();
+      const plain = (e.clipboardData || window.clipboardData).getData('text/plain');
+      if (!plain) return;
+
+      // If multi-line paste, parse as Fountain/screenplay lines
+      const lines = plain.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length > 1) {
+        const project = getActiveProject();
+        const idx = project.blocks.findIndex(b => b.id === blockId);
+        const parsedBlocks = parseTextToBlocks(plain);
+        if (parsedBlocks.length > 0) {
+          project.blocks.splice(idx, 1, ...parsedBlocks);
+          state.focusedBlockId = parsedBlocks[parsedBlocks.length - 1].id;
+          saveToStorage();
+          renderAll();
+          showToast(`Pasted ${parsedBlocks.length} formatted screenplay elements.`);
+        }
+      } else {
+        document.execCommand('insertText', false, plain);
+      }
+    }
+
+    function setBlockType(blockId, newType) {
+      const project = getActiveProject();
+      const block = project.blocks.find(b => b.id === blockId);
+      if (!block) return;
+
+      block.type = newType;
+      if (['scene', 'character', 'transition', 'shot'].includes(newType)) {
+        block.text = block.text.toUpperCase();
+      } else if (newType === 'parenthetical') {
+        let t = block.text.trim();
+        if (t && !t.startsWith('(')) t = '(' + t;
+        if (t && !t.endsWith(')')) t = t + ')';
+        block.text = t.toLowerCase();
+      }
+
+      state.focusedBlockId = blockId;
+      saveToStorage();
+      renderAll();
+    }
+
+    // =========================================================================
+    // SMART CONTEXTUAL AUTOCOMPLETE (INT/EXT, TIME, CHARACTERS, TRANSITIONS)
+    // =========================================================================
+    function updateAutocomplete(el, block) {
+      const val = block.text.toUpperCase();
+      const project = getActiveProject();
+      let matches = [];
+
+      if (block.type === 'scene') {
+        if (val.length > 0 && val.length <= 9 && !val.includes(' ')) {
+          matches = SCENE_PREFIXES.filter(p => p.startsWith(val) && p !== val);
+        } else if (val.includes(' ') && !val.includes(' - ')) {
+          const lastWord = val.split(' ').pop();
+          if (lastWord.length >= 1) {
+            matches = TIME_OF_DAY.filter(t => t.replace(' - ', '').startsWith(lastWord)).map(t => val.replace(/\s+\S*$/, '') + t);
+          }
+        }
+      } else if (block.type === 'character') {
+        // Gather existing character names in script
+        const existingChars = [...new Set(
+          project.blocks
+            .filter(b => b.type === 'character' && b.id !== block.id && b.text.trim())
+            .map(b => b.text.replace(/\s*\(.*?\)\s*/g, '').trim().toUpperCase())
+        )];
+
+        if (val.includes('(')) {
+          const base = val.split('(')[0].trim();
+          matches = CHAR_EXTENSIONS.map(ext => base + ext).filter(m => m.startsWith(val) && m !== val);
+        } else if (val.length >= 1) {
+          matches = existingChars.filter(c => c.startsWith(val) && c !== val);
+          if (existingChars.includes(val.trim())) {
+            matches = CHAR_EXTENSIONS.map(ext => val.trim() + ext);
+          }
+        }
+      } else if (block.type === 'transition') {
+        if (val.length >= 1) {
+          matches = TRANSITIONS_LIST.filter(t => t.startsWith(val) && t !== val);
+        }
+      } else if (block.type === 'shot') {
+        if (val.length >= 1) {
+          matches = SHOTS_LIST.filter(s => s.startsWith(val) && s !== val);
+        }
+      }
+
+      if (matches.length > 0) {
+        state.autocompleteItems = matches.slice(0, 6);
+        state.autocompleteIndex = 0;
+        const rect = el.getBoundingClientRect();
+        const popup = document.getElementById('autocomplete-popup');
+        popup.style.left = `${Math.min(window.innerWidth - 270, rect.left)}px`;
+        popup.style.top = `${rect.bottom + 4}px`;
+        popup.classList.remove('hidden');
+        renderAutocompleteList();
+      } else {
+        hideAutocomplete();
+      }
+    }
+
+    function renderAutocompleteList() {
+      const popup = document.getElementById('autocomplete-popup');
+      popup.innerHTML = state.autocompleteItems.map((item, i) => `
+        <button type="button" data-ac-idx="${i}" class="w-full text-left px-3 py-1.5 transition ${i === state.autocompleteIndex ? 'bg-amber-500 text-studio-950 font-bold' : 'hover:bg-slate-100 dark:hover:bg-studio-700'}">
+          ${escapeHtml(item)}
+        </button>
+      `).join('');
+
+      popup.querySelectorAll('button').forEach(btn => {
+        btn.onmousedown = (e) => {
+          e.preventDefault();
+          applyAutocompleteSelection(state.autocompleteItems[Number(btn.dataset.acIdx)]);
+        };
+      });
+    }
+
+    function applyAutocompleteSelection(selectedText) {
+      if (!selectedText || !state.focusedBlockId) return;
+      const project = getActiveProject();
+      const block = project.blocks.find(b => b.id === state.focusedBlockId);
+      if (block) {
+        block.text = selectedText;
+        hideAutocomplete();
+        saveToStorage();
+        renderAll();
+        setCaretToEnd(block.id);
+      }
+    }
+
+    function hideAutocomplete() {
+      document.getElementById('autocomplete-popup').classList.add('hidden');
+      state.autocompleteItems = [];
+    }
+
+    // =========================================================================
+    // SIDEBARS: SCENE NAVIGATOR, CHARACTERS & ANALYTICS
+    // =========================================================================
+    function updateSidebarsAndStats(pageCount) {
+      const project = getActiveProject();
+      const filterText = (document.getElementById('scene-filter-input').value || '').toLowerCase();
+
+      // 1. Scene Navigator
+      const sceneListEl = document.getElementById('scene-list');
+      const scenes = [];
+      let sceneIdx = 0;
+      let intCount = 0;
+      let extCount = 0;
+
+      project.blocks.forEach(b => {
+        if (b.type === 'scene') {
+          sceneIdx++;
+          const upper = b.text.toUpperCase();
+          if (upper.startsWith('INT.')) intCount++;
+          else if (upper.startsWith('EXT.')) extCount++;
+          else if (upper.startsWith('INT./EXT') || upper.startsWith('I/E')) { intCount++; extCount++; }
+          scenes.push({ num: sceneIdx, id: b.id, text: b.text || 'UNTITLED SCENE' });
+        }
+      });
+
+      document.getElementById('scene-count-badge').textContent = scenes.length;
+      const filteredScenes = scenes.filter(s => s.text.toLowerCase().includes(filterText));
+
+      sceneListEl.innerHTML = filteredScenes.length ? filteredScenes.map(s => `
+        <button data-jump-id="${s.id}" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-studio-800 transition flex items-start gap-2 group ${state.focusedBlockId === s.id ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold' : ''}">
+          <span class="font-mono text-[11px] opacity-60 shrink-0 mt-0.5">${s.num}.</span>
+          <span class="font-script text-[11px] leading-snug break-words">${escapeHtml(s.text)}</span>
+        </button>
+      `).join('') : `<div class="text-center text-slate-400 py-6">No matching scenes</div>`;
+
+      sceneListEl.querySelectorAll('button').forEach(btn => {
+        btn.onclick = () => {
+          const targetId = btn.dataset.jumpId;
+          state.focusedBlockId = targetId;
+          const targetEl = document.querySelector(`[data-id="${targetId}"]`);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.focus();
+          }
+        };
+      });
+
+      // 2. Word Count, Action/Dialogue Ratio & Character Breakdown
+      let totalWords = 0;
+      let actionWords = 0;
+      let dialogueWords = 0;
+      const charMap = {};
+      const locationSet = new Set();
+      let lastSpeaker = null;
+
+      project.blocks.forEach(b => {
+        const words = b.text.trim() ? b.text.trim().split(/\s+/).length : 0;
+        totalWords += words;
+
+        if (b.type === 'action') actionWords += words;
+        if (b.type === 'dialogue') {
+          dialogueWords += words;
+          if (lastSpeaker) {
+            charMap[lastSpeaker].words += words;
+          }
+        }
+        if (b.type === 'character' && b.text.trim()) {
+          const cleanName = b.text.replace(/\s*\(.*?\)\s*/g, '').trim().toUpperCase();
+          if (cleanName) {
+            lastSpeaker = cleanName;
+            if (!charMap[cleanName]) charMap[cleanName] = { lines: 0, words: 0 };
+            charMap[cleanName].lines += 1;
+          }
+        }
+        if (b.type === 'scene' && b.text.trim()) {
+          const loc = b.text.replace(/^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)\s*/i, '').split(' - ')[0].trim();
+          if (loc) locationSet.add(loc);
+        }
+      });
+
+      document.getElementById('stat-pages').textContent = pageCount;
+      document.getElementById('stat-runtime').textContent = pageCount;
+      document.getElementById('stat-words').textContent = totalWords.toLocaleString();
+      document.getElementById('stat-int-ext').textContent = `${intCount} / ${extCount}`;
+
+      const adTotal = actionWords + dialogueWords;
+      const actPct = adTotal ? Math.round((actionWords / adTotal) * 100) : 50;
+      const dlgPct = adTotal ? (100 - actPct) : 50;
+      document.getElementById('stat-ratio').textContent = `${actPct}% / ${dlgPct}%`;
+
+      // Render Characters List
+      const sortedChars = Object.entries(charMap).sort((a, b) => b[1].lines - a[1].lines);
+      document.getElementById('char-count-badge').textContent = sortedChars.length;
+      const charListEl = document.getElementById('character-stats-list');
+      charListEl.innerHTML = sortedChars.length ? sortedChars.map(([name, info]) => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-studio-850 border border-slate-200/60 dark:border-studio-800">
+          <span class="font-script font-semibold truncate pr-2">${escapeHtml(name)}</span>
+          <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${info.lines} cues • ${info.words}w</span>
+        </div>
+      `).join('') : `<div class="text-slate-400 italic">No speaking roles yet</div>`;
+
+      // Render Locations List
+      const locations = [...locationSet];
+      document.getElementById('loc-count-badge').textContent = locations.length;
+      const locListEl = document.getElementById('location-stats-list');
+      locListEl.innerHTML = locations.length ? locations.map(loc => `
+        <div class="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-studio-850 font-script text-[11px] truncate">
+          ${escapeHtml(loc)}
+        </div>
+      `).join('') : `<div class="text-slate-400 italic">No locations yet</div>`;
+    }
+
+    // =========================================================================
+    // FOUNTAIN (.fountain) & PLAIN TEXT PARSER / EXPORTER
+    // =========================================================================
+    function exportToFountain(project) {
+      const tp = project.titlePage;
+      let out = '';
+      if (tp.title) out += `Title: ${tp.title}\n`;
+      if (tp.credit) out += `Credit: ${tp.credit}\n`;
+      if (tp.author) out += `Author: ${tp.author}\n`;
+      if (tp.source) out += `Source: ${tp.source}\n`;
+      if (tp.draft) out += `Draft date: ${tp.draft.replace(/\n/g, ', ')}\n`;
+      if (tp.contact) out += `Contact:\n   ${tp.contact.replace(/\n/g, '\n   ')}\n`;
+      out += '\n===\n\n';
+
+      project.blocks.forEach((b, i) => {
+        const prev = project.blocks[i - 1];
+        if (b.type === 'scene') {
+          const needsDot = !/^(INT|EXT|EST|INT\.\/EXT|I\/E)/i.test(b.text);
+          out += `\n${needsDot ? '.' : ''}${b.text.toUpperCase()}\n\n`;
+        } else if (b.type === 'action') {
+          out += `${b.text}\n\n`;
+        } else if (b.type === 'character') {
+          out += `\n@${b.text.toUpperCase()}\n`;
+        } else if (b.type === 'parenthetical') {
+          out += `${b.text}\n`;
+        } else if (b.type === 'dialogue') {
+          out += `${b.text}\n${(project.blocks[i + 1]?.type === 'parenthetical') ? '' : '\n'}`;
+        } else if (b.type === 'transition') {
+          out += `\n> ${b.text.toUpperCase()}\n\n`;
+        } else if (b.type === 'shot') {
+          out += `\n!${b.text.toUpperCase()}\n\n`;
+        }
+      });
+      return out.trim() + '\n';
+    }
+
+    function exportToFormattedText(project) {
+      const tp = project.titlePage;
+      let out = `\n\n\n                    ${(tp.title || 'UNTITLED').toUpperCase()}\n\n                      ${tp.credit || 'Written by'}\n                       ${tp.author || ''}\n\n${'='.repeat(65)}\n\n`;
+      project.blocks.forEach(b => {
+        if (b.type === 'scene') out += `\n${b.text.toUpperCase()}\n\n`;
+        else if (b.type === 'action') out += `${b.text}\n\n`;
+        else if (b.type === 'character') out += `                      ${b.text.toUpperCase()}\n`;
+        else if (b.type === 'parenthetical') out += `                ${b.text}\n`;
+        else if (b.type === 'dialogue') out += `          ${b.text}\n\n`;
+        else if (b.type === 'transition') out += `                                            ${b.text.toUpperCase()}\n\n`;
+        else if (b.type === 'shot') out += `${b.text.toUpperCase()}\n\n`;
+      });
+      return out;
+    }
+
+    function parseTextToBlocks(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const blocks = [];
+      let inDialogueBlock = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        let line = lines[i].trim();
+        if (!line || line === '===') {
+          inDialogueBlock = false;
+          continue;
+        }
+        // Skip Fountain metadata headers at very top
+        if (i < 12 && /^(Title|Credit|Author|Source|Draft date|Contact):/i.test(line)) {
+          continue;
+        }
+
+        let type = 'action';
+        if (line.startsWith('.') && line.length > 1) {
+          type = 'scene';
+          line = line.slice(1).trim().toUpperCase();
+          inDialogueBlock = false;
+        } else if (/^(INT\.|EXT\.|INT\.\/EXT\.|EXT\.\/INT\.|I\/E\.)/i.test(line)) {
+          type = 'scene';
+          line = line.toUpperCase();
+          inDialogueBlock = false;
+        } else if (line.startsWith('>')) {
+          type = 'transition';
+          line = line.slice(1).trim().toUpperCase();
+          inDialogueBlock = false;
+        } else if (/^[A-Z\s]+TO:$/.test(line) || /^FADE (IN:|OUT\.|TO BLACK\.)$/.test(line)) {
+          type = 'transition';
+          inDialogueBlock = false;
+        } else if (line.startsWith('!')) {
+          type = 'shot';
+          line = line.slice(1).trim().toUpperCase();
+          inDialogueBlock = false;
+        } else if (line.startsWith('@')) {
+          type = 'character';
+          line = line.slice(1).trim().toUpperCase();
+          inDialogueBlock = true;
+        } else if (line.startsWith('(') && line.endsWith(')') && inDialogueBlock) {
+          type = 'parenthetical';
+        } else if (inDialogueBlock) {
+          type = 'dialogue';
+        } else if (line === line.toUpperCase() && /[A-Z]/.test(line) && line.length < 42 && lines[i + 1] && lines[i + 1].trim().length > 0) {
+          type = 'character';
+          inDialogueBlock = true;
+        }
+
+        blocks.push({
+          id: 'imp_' + Date.now() + '_' + i,
+          type,
+          text: line
+        });
+      }
+      return blocks;
+    }
+
+    // =========================================================================
+    // UI CONTROLS, MODALS & EVENT BINDINGS
+    // =========================================================================
+    function updateToolbarState() {
+      const project = getActiveProject();
+      const activeBlock = project.blocks.find(b => b.id === state.focusedBlockId) || project.blocks[0];
+      const activeType = activeBlock ? activeBlock.type : 'scene';
+
+      document.querySelectorAll('.el-btn').forEach(btn => {
+        const isCurrent = btn.dataset.type === activeType;
+        btn.className = `el-btn px-2.5 py-1 rounded-lg text-xs font-medium transition whitespace-nowrap ${
+          isCurrent
+            ? 'bg-amber-500 text-studio-950 font-semibold shadow-xs'
+            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-studio-700'
+        }`;
+      });
+
+      document.getElementById('status-current-element').textContent = ELEMENT_META[activeType].label;
+      document.getElementById('status-next-hint').innerHTML = ELEMENT_META[activeType].hint;
+    }
+
+    function updateToggleButtonsUI(project) {
+      const coverBtn = document.getElementById('btn-toggle-title-preview');
+      const sceneNumBtn = document.getElementById('btn-toggle-scene-nums');
+      if (coverBtn) {
+        coverBtn.classList.toggle('text-amber-500', project.showTitlePage);
+        coverBtn.classList.toggle('font-semibold', project.showTitlePage);
+      }
+      if (sceneNumBtn) {
+        sceneNumBtn.classList.toggle('text-amber-500', project.showSceneNumbers);
+        sceneNumBtn.classList.toggle('font-semibold', project.showSceneNumbers);
+      }
+    }
+
+    function renderProjectSelector() {
+      const sel = document.getElementById('project-selector');
+      sel.innerHTML = state.projects.map(p => `
+        <option value="${p.id}" ${p.id === state.activeProjectId ? 'selected' : ''}>
+          ${escapeHtml(p.titlePage.title || 'UNTITLED SCREENPLAY')}
+        </option>
+      `).join('');
+    }
+
+    function openTitlePageModal() {
+      const tp = getActiveProject().titlePage;
+      document.getElementById('tp-input-title').value = tp.title || '';
+      document.getElementById('tp-input-credit').value = tp.credit || 'Written by';
+      document.getElementById('tp-input-author').value = tp.author || '';
+      document.getElementById('tp-input-source').value = tp.source || '';
+      document.getElementById('tp-input-contact').value = tp.contact || '';
+      document.getElementById('tp-input-draft').value = tp.draft || '';
+      document.getElementById('modal-title-page').classList.remove('hidden');
+    }
+
+    function bindGlobalEvents() {
+      // Element toolbar clicks
+      document.querySelectorAll('.el-btn').forEach(btn => {
+        btn.onclick = () => {
+          if (state.focusedBlockId) {
+            setBlockType(state.focusedBlockId, btn.dataset.type);
+          }
+        };
+      });
+
+      // Global Keyboard Shortcuts (Ctrl/Cmd + 1..7, Ctrl/Cmd + F)
+      document.addEventListener('keydown', (e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key >= '1' && e.key <= '7') {
+          e.preventDefault();
+          const targetType = ELEMENT_TYPES[Number(e.key) - 1];
+          if (state.focusedBlockId && targetType) {
+            setBlockType(state.focusedBlockId, targetType);
+          }
+        }
+        if (mod && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          toggleFindReplace(true);
+        }
+      });
+
+      // Project Selector
+      document.getElementById('project-selector').onchange = (e) => {
+        state.activeProjectId = e.target.value;
+        state.focusedBlockId = getActiveProject().blocks[0]?.id || null;
+        saveToStorage();
+        renderAll();
+      };
+
+      // New Script Modal
+      document.getElementById('btn-new-script').onclick = () => {
+        document.getElementById('new-project-title-input').value = '';
+        document.getElementById('modal-new-project').classList.remove('hidden');
+      };
+      document.getElementById('cancel-new-project').onclick = () => document.getElementById('modal-new-project').classList.add('hidden');
+      document.getElementById('confirm-new-project').onclick = () => {
+        const title = document.getElementById('new-project-title-input').value.trim().toUpperCase() || 'UNTITLED SCREENPLAY';
+        const newProj = {
+          id: 'proj_' + Date.now(),
+          titlePage: {
+            title,
+            credit: 'Written by',
+            author: 'Screenwriter',
+            source: '',
+            contact: '',
+            draft: 'First Draft\n' + new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+          },
+          showTitlePage: true,
+          showSceneNumbers: false,
+          blocks: [
+            { id: 'b_' + Date.now() + '_1', type: 'scene', text: 'INT. LOCATION - DAY' },
+            { id: 'b_' + Date.now() + '_2', type: 'action', text: '' }
+          ]
+        };
+        state.projects.unshift(newProj);
+        state.activeProjectId = newProj.id;
+        state.focusedBlockId = newProj.blocks[1].id;
+        saveToStorage();
+        renderProjectSelector();
+        renderAll();
+        document.getElementById('modal-new-project').classList.add('hidden');
+        showToast(`Created "${title}"`);
+      };
+
+      // Title Page Modal & Cover Toggle
+      document.getElementById('btn-title-page').onclick = openTitlePageModal;
+      document.getElementById('close-title-modal').onclick = () => document.getElementById('modal-title-page').classList.add('hidden');
+      document.getElementById('cancel-title-modal').onclick = () => document.getElementById('modal-title-page').classList.add('hidden');
+      document.getElementById('save-title-modal').onclick = () => {
+        const proj = getActiveProject();
+        proj.titlePage = {
+          title: document.getElementById('tp-input-title').value.trim().toUpperCase() || 'UNTITLED SCREENPLAY',
+          credit: document.getElementById('tp-input-credit').value.trim(),
+          author: document.getElementById('tp-input-author').value.trim(),
+          source: document.getElementById('tp-input-source').value.trim(),
+          contact: document.getElementById('tp-input-contact').value.trim(),
+          draft: document.getElementById('tp-input-draft').value.trim()
+        };
+        proj.showTitlePage = true;
+        saveToStorage();
+        renderProjectSelector();
+        renderAll();
+        document.getElementById('modal-title-page').classList.add('hidden');
+        showToast('Title Page updated.');
+      };
+
+      document.getElementById('btn-toggle-title-preview').onclick = () => {
+        const proj = getActiveProject();
+        proj.showTitlePage = !proj.showTitlePage;
+        saveToStorage();
+        renderAll();
+      };
+
+      // Toggle Scene Numbers
+      document.getElementById('btn-toggle-scene-nums').onclick = () => {
+        const proj = getActiveProject();
+        proj.showSceneNumbers = !proj.showSceneNumbers;
+        saveToStorage();
+        renderAll();
+        showToast(proj.showSceneNumbers ? 'Shooting script scene numbers enabled.' : 'Scene numbers hidden.');
+      };
+
+      // Add New Scene Heading from Left Sidebar
+      document.getElementById('btn-add-scene').onclick = () => {
+        const proj = getActiveProject();
+        const newScene = { id: 'b_' + Date.now(), type: 'scene', text: 'INT. ' };
+        proj.blocks.push(newScene);
+        state.focusedBlockId = newScene.id;
+        saveToStorage();
+        renderAll();
+        setCaretToEnd(newScene.id);
+      };
+
+      // Scene Filter
+      document.getElementById('scene-filter-input').oninput = () => {
+        const pages = paginateBlocks(getActiveProject().blocks);
+        updateSidebarsAndStats(pages.length);
+      };
+
+      // Sidebars Collapse/Expand
+      document.getElementById('btn-toggle-left').onclick = () => {
+        document.getElementById('left-sidebar').classList.toggle('hidden');
+      };
+      document.getElementById('btn-toggle-right').onclick = () => {
+        const rs = document.getElementById('right-sidebar');
+        rs.classList.toggle('hidden');
+        rs.classList.toggle('flex');
+      };
+
+      // Zoom Controls
+      const applyZoom = () => {
+        const wrapper = document.getElementById('pages-wrapper');
+        wrapper.style.transform = `scale(${state.zoom})`;
+        document.getElementById('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
+      };
+      document.getElementById('btn-zoom-in').onclick = () => {
+        state.zoom = Math.min(1.4, +(state.zoom + 0.1).toFixed(1));
+        applyZoom();
+      };
+      document.getElementById('btn-zoom-out').onclick = () => {
+        state.zoom = Math.max(0.6, +(state.zoom - 0.1).toFixed(1));
+        applyZoom();
+      };
+
+      // Export Menu & Print PDF
+      const exportMenu = document.getElementById('export-menu');
+      document.getElementById('btn-export-menu').onclick = (e) => {
+        e.stopPropagation();
+        exportMenu.classList.toggle('hidden');
+      };
+      document.addEventListener('click', () => exportMenu.classList.add('hidden'));
+
+      document.getElementById('btn-print-pdf').onclick = () => window.print();
+
+      exportMenu.querySelectorAll('[data-export]').forEach(btn => {
+        btn.onclick = () => {
+          const fmt = btn.dataset.export;
+          const proj = getActiveProject();
+          const slug = (proj.titlePage.title || 'screenplay').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
+          if (fmt === 'pdf') {
+            window.print();
+          } else if (fmt === 'fountain') {
+            downloadFile(`${slug}.fountain`, exportToFountain(proj), 'text/plain');
+            showToast('Exported Fountain screenplay (.fountain)');
+          } else if (fmt === 'txt') {
+            downloadFile(`${slug}.txt`, exportToFormattedText(proj), 'text/plain');
+            showToast('Exported formatted plain text (.txt)');
+          } else if (fmt === 'json') {
+            downloadFile(`${slug}.json`, JSON.stringify(proj, null, 2), 'application/json');
+            showToast('Exported ScriptForge JSON backup.');
+          }
+        };
+      });
+
+      // Load Sample Screenplay
+      document.getElementById('btn-load-sample').onclick = () => {
+        const sampleCopy = JSON.parse(JSON.stringify(SAMPLE_SCRIPT));
+        sampleCopy.id = 'sample_' + Date.now();
+        state.projects.unshift(sampleCopy);
+        state.activeProjectId = sampleCopy.id;
+        state.focusedBlockId = sampleCopy.blocks[1].id;
+        saveToStorage();
+        renderProjectSelector();
+        renderAll();
+        showToast('Loaded sample screenplay: THE CHRONOS ARCHIVE');
+      };
+
+      // File Import (.fountain, .txt, .json)
+      document.getElementById('file-import-input').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const content = ev.target.result;
+          try {
+            if (file.name.endsWith('.json')) {
+              const imported = JSON.parse(content);
+              if (imported && Array.isArray(imported.blocks)) {
+                imported.id = 'imp_' + Date.now();
+                state.projects.unshift(imported);
+                state.activeProjectId = imported.id;
+                saveToStorage();
+                renderProjectSelector();
+                renderAll();
+                showToast(`Imported "${imported.titlePage?.title || file.name}"`);
+                return;
+              }
+            }
+            // Parse Fountain or Plain Text
+            const blocks = parseTextToBlocks(content);
+            const titleMatch = content.match(/^Title:\s*(.+)$/im);
+            const authorMatch = content.match(/^Author:\s*(.+)$/im);
+            const importedProj = {
+              id: 'imp_' + Date.now(),
+              titlePage: {
+                title: (titleMatch ? titleMatch[1] : file.name.replace(/\.[^.]+$/, '')).toUpperCase(),
+                credit: 'Written by',
+                author: authorMatch ? authorMatch[1].trim() : 'Unknown Author',
+                source: '',
+                contact: '',
+                draft: 'Imported Draft'
+              },
+              showTitlePage: true,
+              showSceneNumbers: false,
+              blocks: blocks.length ? blocks : [{ id: 'b_init', type: 'scene', text: 'INT. LOCATION - DAY' }]
+            };
+            state.projects.unshift(importedProj);
+            state.activeProjectId = importedProj.id;
+            saveToStorage();
+            renderProjectSelector();
+            renderAll();
+            showToast(`Imported ${blocks.length} screenplay elements from ${file.name}`);
+          } catch (err) {
+            showToast('Could not parse file. Ensure valid .fountain, .txt, or .json.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      // Find & Replace
+      document.getElementById('btn-find-replace').onclick = () => toggleFindReplace();
+      document.getElementById('btn-close-find').onclick = () => toggleFindReplace(false);
+      document.getElementById('btn-find-next').onclick = () => runFindNext();
+      document.getElementById('btn-replace-one').onclick = () => runReplace(false);
+      document.getElementById('btn-replace-all').onclick = () => runReplace(true);
+
+      // Shortcuts Modal
+      document.getElementById('btn-shortcuts').onclick = () => document.getElementById('modal-shortcuts').classList.remove('hidden');
+      document.getElementById('close-shortcuts-modal').onclick = () => document.getElementById('modal-shortcuts').classList.add('hidden');
+
+      // Theme Toggle
+      document.getElementById('btn-theme-toggle').onclick = () => {
+        document.documentElement.classList.toggle('dark');
+      };
+
+      // Bind Table Read / TTS Controls
+      bindTTSEvents();
+    }
+
+    // =========================================================================
+    // TEXT-TO-SPEECH (TTS) TABLE READ ENGINE (WEB SPEECH API)
+    // =========================================================================
+    function initTTSVoices() {
+      if (!('speechSynthesis' in window)) return;
+
+      const populate = () => {
+        const allVoices = window.speechSynthesis.getVoices();
+        if (allVoices.length > 0) {
+          // Prefer English voices first, then remaining system voices
+          const enVoices = allVoices.filter(v => /^en/i.test(v.lang));
+          const otherVoices = allVoices.filter(v => !/^en/i.test(v.lang));
+          state.tts.voices = [...enVoices, ...otherVoices];
+          ensureCastAssignments(false);
+        }
+      };
+
+      populate();
+      window.speechSynthesis.onvoiceschanged = populate;
+    }
+
+    function getDetectedCharacters() {
+      const project = getActiveProject();
+      if (!project) return [];
+      const chars = [];
+      const seen = new Set();
+      project.blocks.forEach(b => {
+        if (b.type === 'character' && b.text.trim()) {
+          const clean = b.text.replace(/\s*\(.*?\)\s*/g, '').trim().toUpperCase();
+          if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            chars.push(clean);
+          }
+        }
+      });
+      return chars;
+    }
+
+    function ensureCastAssignments(forceReset = false) {
+      const voices = state.tts.voices;
+      const characters = getDetectedCharacters();
+      const roles = ['NARRATOR', ...characters];
+
+      roles.forEach((role, idx) => {
+        if (forceReset || !state.tts.castMap[role]) {
+          const voiceObj = voices.length > 0 ? voices[idx % voices.length] : null;
+          // Vary pitch slightly across characters so table read sounds distinct even with limited voices
+          const pitchOffsets = [1.0, 0.94, 1.12, 0.88, 1.18, 1.04, 0.9];
+          state.tts.castMap[role] = {
+            voiceURI: voiceObj ? voiceObj.voiceURI : '',
+            pitch: pitchOffsets[idx % pitchOffsets.length],
+            rate: 1.0
+          };
+        }
+      });
+    }
+
+    function renderVoiceCastModal() {
+      ensureCastAssignments(false);
+      const voices = state.tts.voices;
+      const characters = getDetectedCharacters();
+      const roles = ['NARRATOR', ...characters];
+
+      document.getElementById('voice-cast-available-count').textContent =
+        voices.length ? `${voices.length} system voices available` : 'Default browser voice active';
+
+      const listEl = document.getElementById('voice-cast-list');
+      listEl.innerHTML = roles.map(role => {
+        const cfg = state.tts.castMap[role] || { voiceURI: '', pitch: 1.0, rate: 1.0 };
+        const isNarrator = role === 'NARRATOR';
+
+        const voiceOptions = voices.length
+          ? voices.map(v => `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === cfg.voiceURI ? 'selected' : ''}>${escapeHtml(v.name)} (${v.lang})</option>`).join('')
+          : `<option value="">System Default Voice</option>`;
+
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="min-w-[130px]">
+              <div class="font-script font-bold text-xs ${isNarrator ? 'text-amber-500' : ''}">${escapeHtml(role)}</div>
+              <div class="text-[10px] text-slate-400">${isNarrator ? 'Action, Headings & Cues' : 'Speaking Role'}</div>
+            </div>
+
+            <div class="flex-1 flex flex-wrap items-center gap-2">
+              <select data-cast-role="${escapeHtml(role)}" data-cast-prop="voiceURI" class="cast-input flex-1 min-w-[160px] bg-white dark:bg-studio-800 border border-slate-200 dark:border-studio-700 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-amber-500">
+                ${voiceOptions}
+              </select>
+
+              <div class="flex items-center gap-1 bg-white dark:bg-studio-800 border border-slate-200 dark:border-studio-700 rounded-lg px-2 py-1">
+                <span class="text-[10px] text-slate-400">Pitch</span>
+                <input data-cast-role="${escapeHtml(role)}" data-cast-prop="pitch" type="range" min="0.7" max="1.35" step="0.05" value="${cfg.pitch}" class="cast-input w-14 accent-amber-500 cursor-pointer" />
+                <span class="font-mono text-[10px] w-7 text-right">${Number(cfg.pitch).toFixed(2)}</span>
+              </div>
+
+              <button type="button" data-preview-role="${escapeHtml(role)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-studio-950 font-semibold transition text-[11px]" title="Audition Voice">
+                Test
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.cast-input').forEach(el => {
+        el.onchange = el.oninput = () => {
+          const role = el.dataset.castRole;
+          const prop = el.dataset.castProp;
+          if (!state.tts.castMap[role]) state.tts.castMap[role] = { voiceURI: '', pitch: 1.0, rate: 1.0 };
+          state.tts.castMap[role][prop] = prop === 'pitch' ? parseFloat(el.value) : el.value;
+          if (prop === 'pitch') {
+            el.nextElementSibling.textContent = Number(el.value).toFixed(2);
+          }
+        };
+      });
+
+      listEl.querySelectorAll('[data-preview-role]').forEach(btn => {
+        btn.onclick = () => {
+          const role = btn.dataset.previewRole;
+          auditionRoleVoice(role);
+        };
+      });
+    }
+
+    function auditionRoleVoice(role) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Web Speech API is not supported in this browser.', 'error');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const sampleText = role === 'NARRATOR'
+        ? 'Interior. Observatory vault. Night. Rain lashes against towering stained-glass windows.'
+        : `Hello, I am ${role}. Let us begin the table read.`;
+      const utter = buildUtteranceForRole(sampleText, role);
+      window.speechSynthesis.speak(utter);
+    }
+
+    function buildUtteranceForRole(text, role) {
+      const utter = new SpeechSynthesisUtterance(text);
+      const cfg = state.tts.castMap[role] || state.tts.castMap['NARRATOR'] || { voiceURI: '', pitch: 1.0, rate: 1.0 };
+      if (cfg.voiceURI && state.tts.voices.length > 0) {
+        const found = state.tts.voices.find(v => v.voiceURI === cfg.voiceURI);
+        if (found) utter.voice = found;
+      }
+      utter.pitch = cfg.pitch || 1.0;
+      utter.rate = Math.min(2.5, Math.max(0.5, (state.tts.rate || 1.0) * (cfg.rate || 1.0)));
+      return utter;
+    }
+
+    function formatBlockForSpeech(block, currentSpeaker) {
+      const text = (block.text || '').trim();
+      if (!text) return null;
+
+      // Mode filter: Dialogue & Action Only skips scene headings, transitions, and camera shots
+      if (state.tts.mode === 'dialogue-action' && ['scene', 'transition', 'shot'].includes(block.type)) {
+        return null;
+      }
+
+      if (block.type === 'character') {
+        if (!state.tts.readCharacterNames) return null;
+        const cleanChar = text.replace(/\s*\(.*?\)\s*/g, '').trim();
+        return { speechText: cleanChar, speakerRole: 'NARRATOR', displayLabel: cleanChar };
+      }
+
+      if (block.type === 'parenthetical') {
+        if (!state.tts.readParentheticals) return null;
+        const cleanParen = text.replace(/^\(|\)$/g, '').trim();
+        return { speechText: cleanParen, speakerRole: 'NARRATOR', displayLabel: `${currentSpeaker || 'NARRATOR'} (${cleanParen})` };
+      }
+
+      if (block.type === 'dialogue') {
+        const role = currentSpeaker || 'NARRATOR';
+        return { speechText: text, speakerRole: role, displayLabel: role };
+      }
+
+      if (block.type === 'scene') {
+        // Expand standard abbreviations for natural table read narration
+        const spokenHeading = text
+          .replace(/^INT\.\/EXT\./i, 'Interior exterior.')
+          .replace(/^EXT\.\/INT\./i, 'Exterior interior.')
+          .replace(/^I\/E\./i, 'Interior exterior.')
+          .replace(/^INT\./i, 'Interior.')
+          .replace(/^EXT\./i, 'Exterior.')
+          .replace(/\s+-\s+/g, '. ');
+        return { speechText: spokenHeading, speakerRole: 'NARRATOR', displayLabel: 'SCENE HEADING' };
+      }
+
+      // Action, Transition, Shot
+      return { speechText: text, speakerRole: 'NARRATOR', displayLabel: ELEMENT_META[block.type]?.label.toUpperCase() || 'NARRATOR' };
+    }
+
+    function startTableReadFrom(startBlockId = null) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Text-to-Speech is not supported in this browser.', 'error');
+        return;
+      }
+
+      ensureCastAssignments(false);
+      document.getElementById('tts-audio-bar').classList.remove('hidden');
+
+      const project = getActiveProject();
+      if (!project || !project.blocks.length) return;
+
+      let targetId = startBlockId;
+      if (!targetId) {
+        if (state.tts.mode === 'from-cursor' && state.focusedBlockId) {
+          targetId = state.focusedBlockId;
+        } else {
+          targetId = project.blocks[0].id;
+        }
+      }
+
+      window.speechSynthesis.cancel();
+      state.tts.isPlaying = true;
+      state.tts.isPaused = false;
+      state.tts.activeBlockId = targetId;
+      updateTTSTransportUI();
+      speakBlockAtId(targetId);
+    }
+
+    function speakBlockAtId(blockId) {
+      const project = getActiveProject();
+      const idx = project.blocks.findIndex(b => b.id === blockId);
+
+      if (idx === -1 || !state.tts.isPlaying) {
+        stopTableRead();
+        return;
+      }
+
+      // Determine active speaking character by looking backward to nearest Character cue
+      let currentSpeaker = 'NARRATOR';
+      for (let i = idx; i >= 0; i--) {
+        const b = project.blocks[i];
+        if (b.type === 'character' && b.text.trim()) {
+          currentSpeaker = b.text.replace(/\s*\(.*?\)\s*/g, '').trim().toUpperCase();
+          break;
+        }
+        if (['scene', 'action', 'transition', 'shot'].includes(b.type) && i < idx) {
+          break;
+        }
+      }
+
+      const block = project.blocks[idx];
+      state.tts.activeBlockId = block.id;
+      highlightActiveTTSLine(block.id);
+
+      const formatted = formatBlockForSpeech(block, currentSpeaker);
+      if (!formatted) {
+        // Advance immediately to next block
+        const nextBlock = project.blocks[idx + 1];
+        if (nextBlock && state.tts.isPlaying) {
+          speakBlockAtId(nextBlock.id);
+        } else {
+          stopTableRead();
+        }
+        return;
+      }
+
+      document.getElementById('tts-now-speaking').textContent = formatted.displayLabel;
+      const utter = buildUtteranceForRole(formatted.speechText, formatted.speakerRole);
+
+      utter.onend = () => {
+        if (!state.tts.isPlaying || state.tts.isPaused) return;
+        const currentProj = getActiveProject();
+        const currIdx = currentProj.blocks.findIndex(b => b.id === block.id);
+        const nextBlock = currentProj.blocks[currIdx + 1];
+        if (nextBlock) {
+          speakBlockAtId(nextBlock.id);
+        } else {
+          stopTableRead();
+          showToast('Table Read completed.');
+        }
+      };
+
+      utter.onerror = (ev) => {
+        if (ev.error === 'interrupted' || ev.error === 'canceled') return;
+        stopTableRead();
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function togglePlayPauseTTS() {
+      if (!('speechSynthesis' in window)) return;
+
+      if (state.tts.isPlaying && !state.tts.isPaused) {
+        window.speechSynthesis.pause();
+        state.tts.isPaused = true;
+        updateTTSTransportUI();
+      } else if (state.tts.isPlaying && state.tts.isPaused) {
+        window.speechSynthesis.resume();
+        state.tts.isPaused = false;
+        updateTTSTransportUI();
+      } else {
+        startTableReadFrom(state.tts.activeBlockId || null);
+      }
+    }
+
+    function stopTableRead() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      state.tts.isPlaying = false;
+      state.tts.isPaused = false;
+      state.tts.activeBlockId = null;
+      highlightActiveTTSLine(null);
+      document.getElementById('tts-now-speaking').textContent = 'Ready for Table Read';
+      updateTTSTransportUI();
+    }
+
+    function stepTTSBlock(delta) {
+      const project = getActiveProject();
+      if (!project || !project.blocks.length) return;
+      const currIdx = project.blocks.findIndex(b => b.id === state.tts.activeBlockId);
+      const nextIdx = Math.max(0, Math.min(project.blocks.length - 1, (currIdx === -1 ? 0 : currIdx + delta)));
+      const targetBlock = project.blocks[nextIdx];
+      if (targetBlock) {
+        startTableReadFrom(targetBlock.id);
+      }
+    }
+
+    function highlightActiveTTSLine(blockId) {
+      document.querySelectorAll('.sp-line.tts-active-line').forEach(el => el.classList.remove('tts-active-line'));
+      document.querySelectorAll('.sp-line-wrapper.is-tts-playing').forEach(el => el.classList.remove('is-tts-playing'));
+
+      if (!blockId) return;
+      const targetEl = document.querySelector(`.sp-line[data-id="${blockId}"]`);
+      if (targetEl) {
+        targetEl.classList.add('tts-active-line');
+        targetEl.parentElement?.classList.add('is-tts-playing');
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function updateTTSTransportUI() {
+      const playIcon = document.getElementById('tts-icon-play');
+      const pauseIcon = document.getElementById('tts-icon-pause');
+      const playLabel = document.getElementById('tts-play-label');
+      const liveDot = document.getElementById('tts-live-dot');
+
+      const activeSpeech = state.tts.isPlaying && !state.tts.isPaused;
+      playIcon.classList.toggle('hidden', activeSpeech);
+      pauseIcon.classList.toggle('hidden', !activeSpeech);
+      playLabel.textContent = activeSpeech ? 'Pause' : (state.tts.isPaused ? 'Resume' : 'Play');
+
+      liveDot.className = `w-2 h-2 rounded-full shrink-0 ${
+        activeSpeech ? 'bg-emerald-500 animate-pulse' : (state.tts.isPaused ? 'bg-amber-400' : 'bg-slate-400')
+      }`;
+    }
+
+    function bindTTSEvents() {
+      const bar = document.getElementById('tts-audio-bar');
+      document.getElementById('btn-table-read-toggle').onclick = () => {
+        bar.classList.toggle('hidden');
+        if (!bar.classList.contains('hidden')) {
+          ensureCastAssignments(false);
+        }
+      };
+      document.getElementById('tts-btn-close-bar').onclick = () => {
+        stopTableRead();
+        bar.classList.add('hidden');
+      };
+
+      document.getElementById('tts-btn-play-pause').onclick = togglePlayPauseTTS;
+      document.getElementById('tts-btn-stop').onclick = stopTableRead;
+      document.getElementById('tts-btn-prev').onclick = () => stepTTSBlock(-1);
+      document.getElementById('tts-btn-next').onclick = () => stepTTSBlock(1);
+
+      document.getElementById('tts-mode-select').onchange = (e) => {
+        state.tts.mode = e.target.value;
+      };
+
+      document.getElementById('tts-rate-select').onchange = (e) => {
+        state.tts.rate = parseFloat(e.target.value) || 1.0;
+        if (state.tts.isPlaying && !state.tts.isPaused && state.tts.activeBlockId) {
+          // Restart current line with updated playback speed
+          window.speechSynthesis.cancel();
+          speakBlockAtId(state.tts.activeBlockId);
+        }
+      };
+
+      document.getElementById('tts-opt-char-names').onchange = (e) => {
+        state.tts.readCharacterNames = e.target.checked;
+      };
+
+      document.getElementById('tts-opt-parentheticals').onchange = (e) => {
+        state.tts.readParentheticals = e.target.checked;
+      };
+
+      // Voice Cast Modal
+      const castModal = document.getElementById('modal-voice-cast');
+      document.getElementById('btn-open-voice-cast').onclick = () => {
+        renderVoiceCastModal();
+        castModal.classList.remove('hidden');
+      };
+      document.getElementById('close-voice-cast-modal').onclick = () => castModal.classList.add('hidden');
+      document.getElementById('done-voice-cast-modal').onclick = () => castModal.classList.add('hidden');
+      document.getElementById('btn-auto-cast-voices').onclick = () => {
+        ensureCastAssignments(true);
+        renderVoiceCastModal();
+        showToast('Auto-assigned varied voices to cast.');
+      };
+    }
+
+    // =========================================================================
+    // FIND & REPLACE HELPERS
+    // =========================================================================
+    let findCursorIdx = 0;
+
+    function toggleFindReplace(forceState) {
+      const bar = document.getElementById('find-replace-bar');
+      const show = forceState !== undefined ? forceState : bar.classList.contains('hidden');
+      bar.classList.toggle('hidden', !show);
+      if (show) {
+        document.getElementById('find-input').focus();
+      }
+    }
+
+    function runFindNext() {
+      const query = document.getElementById('find-input').value;
+      if (!query) return;
+      const proj = getActiveProject();
+      const total = proj.blocks.length;
+
+      for (let offset = 1; offset <= total; offset++) {
+        const idx = (findCursorIdx + offset) % total;
+        const b = proj.blocks[idx];
+        if (b.text.toLowerCase().includes(query.toLowerCase())) {
+          findCursorIdx = idx;
+          state.focusedBlockId = b.id;
+          const el = document.querySelector(`[data-id="${b.id}"]`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.focus();
+          }
+          document.getElementById('find-status').textContent = `Match in line ${idx + 1}`;
+          return;
+        }
+      }
+      document.getElementById('find-status').textContent = 'No matches found';
+    }
+
+    function runReplace(replaceAll) {
+      const query = document.getElementById('find-input').value;
+      const replacement = document.getElementById('replace-input').value;
+      if (!query) return;
+      const proj = getActiveProject();
+      const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      let count = 0;
+
+      if (replaceAll) {
+        proj.blocks.forEach(b => {
+          if (regex.test(b.text)) {
+            count++;
+            b.text = b.text.replace(regex, replacement);
+            if (['scene', 'character', 'transition', 'shot'].includes(b.type)) {
+              b.text = b.text.toUpperCase();
+            }
+          }
+        });
+        saveToStorage();
+        renderAll();
+        document.getElementById('find-status').textContent = `Replaced in ${count} lines`;
+      } else {
+        const b = proj.blocks.find(item => item.id === state.focusedBlockId);
+        if (b && regex.test(b.text)) {
+          b.text = b.text.replace(regex, replacement);
+          if (['scene', 'character', 'transition', 'shot'].includes(b.type)) {
+            b.text = b.text.toUpperCase();
+          }
+          saveToStorage();
+          renderAll();
+          runFindNext();
+        } else {
+          runFindNext();
+        }
+      }
+    }
+
+    // =========================================================================
+    // CARET & DOM UTILITIES
+    // =========================================================================
+    function saveCaretOffset() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return 0;
+      const range = sel.getRangeAt(0);
+      return range.startOffset;
+    }
+
+    function restoreCaretOffset(el, offset) {
+      try {
+        const range = document.createRange();
+        const sel = window.getSelection();
+        const textNode = el.firstChild;
+        if (textNode) {
+          const safeOffset = Math.min(offset, textNode.length);
+          range.setStart(textNode, safeOffset);
+          range.collapse(true);
+        } else {
+          range.selectNodeContents(el);
+          range.collapse(false);
+        }
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (e) {}
+    }
+
+    function setCaretToEnd(blockId) {
+      const el = document.querySelector(`[data-id="${blockId}"]`);
+      if (!el) return;
+      el.focus();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `px-3.5 py-2 rounded-xl shadow-lg text-xs font-medium transition-all duration-200 ${
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-studio-800 text-white border border-studio-600'
+      }`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 200);
+      }, 2800);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
